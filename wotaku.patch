@@ -2050,6 +2050,229 @@ index 22adce1..ba5341c 100644
                  SwitchRow(prefs, LookPrefs.DynamicIconColors, R.string.look_dynamic_icon_colors, R.string.look_dynamic_icon_colors_desc, icon = AuIcons.Palette)
              }
              SettingsSection(R.string.settings_sec_navigation) {
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
+new file mode 100644
+index 0000000..7db49f5
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
+@@ -0,0 +1,217 @@
++package com.auvalys.music.feature.wotaku
++
++import androidx.compose.foundation.Image
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.asPaddingValues
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBars
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.unit.dp
++import com.auvalys.music.R
++import com.auvalys.music.core.feature.ScreenScope
++import com.auvalys.music.ui.components.Ts
++import com.auvalys.music.ui.icons.AuIcons
++import com.auvalys.music.ui.nav.Navigator
++import com.auvalys.music.ui.nav.OnTabReselected
++import com.auvalys.music.ui.nav.TabIcons
++import com.auvalys.music.ui.theme.Au
++import com.auvalys.music.ui.theme.CapsuleShape
++
++/*
++ * The JKT48 tabs. No data source is connected yet, so every page shows an empty state and nothing is made up.
++ */
++
++/** Which part of the Live tab is open; kept here so Beranda can open a chosen part. */
++private object LiveSection {
++    var index by mutableIntStateOf(0)
++}
++
++private val CardShape = RoundedCornerShape(20.dp)
++
++@Composable
++fun BerandaPage(scope: ScreenScope, nav: Navigator) {
++    fun openLive(section: Int) {
++        LiveSection.index = section
++        nav.select(Navigator.TAB_LIVE)
++    }
++    Page(scope, Navigator.TAB_HOME) {
++        item(key = "brand") {
++            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
++                Image(painterResource(R.drawable.wotaku_mark), null, Modifier.size(36.dp))
++                Text("WOTAKU", style = Ts.pageTitle, color = Au.colors.text, modifier = Modifier.padding(start = 8.dp))
++            }
++        }
++        item(key = "ticket") { NextShowTicket { openLive(1) } }
++        item(key = "quick") {
++            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                QuickTile(TabIcons.of(Navigator.TAB_LIVE, false), stringResource(R.string.tab_live), Modifier.weight(1f)) { openLive(0) }
++                QuickTile(TabIcons.of(Navigator.TAB_SONGS, false), stringResource(R.string.tab_songs), Modifier.weight(1f)) { nav.select(Navigator.TAB_SONGS) }
++                QuickTile(TabIcons.of(Navigator.TAB_MEMBER, false), stringResource(R.string.tab_member), Modifier.weight(1f)) { nav.select(Navigator.TAB_MEMBER) }
++            }
++        }
++        item(key = "news_title") { SectionTitle(stringResource(R.string.wk_news)) }
++        item(key = "news") { Empty(stringResource(R.string.wk_news_empty)) }
++    }
++}
++
++@Composable
++fun LivePage(scope: ScreenScope) {
++    Page(scope, Navigator.TAB_LIVE) {
++        item(key = "title") { PageTitle(stringResource(R.string.tab_live)) }
++        item(key = "sections") {
++            Segments(
++                listOf(stringResource(R.string.tab_member), stringResource(R.string.wk_theatre), stringResource(R.string.wk_replay)),
++                LiveSection.index,
++            ) { LiveSection.index = it }
++        }
++        item(key = "empty") {
++            Empty(
++                stringResource(
++                    when (LiveSection.index) {
++                        0 -> R.string.wk_live_empty
++                        1 -> R.string.wk_theatre_empty
++                        else -> R.string.wk_replay_empty
++                    },
++                ),
++            )
++        }
++    }
++}
++
++@Composable
++fun MemberPage(scope: ScreenScope) {
++    Page(scope, Navigator.TAB_MEMBER) {
++        item(key = "title") { PageTitle(stringResource(R.string.tab_member)) }
++        item(key = "empty") { Empty(stringResource(R.string.wk_member_empty)) }
++    }
++}
++
++/** Search and the library, at the top of the Lagu tab. */
++@Composable
++fun SongsShortcuts(onSearch: () -> Unit, onLibrary: () -> Unit) {
++    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++        QuickTile(AuIcons.tab(1, false), stringResource(R.string.look_tab_search), Modifier.weight(1f), onSearch)
++        QuickTile(AuIcons.tab(2, false), stringResource(R.string.look_tab_library), Modifier.weight(1f), onLibrary)
++    }
++}
++
++@Composable
++private fun Page(scope: ScreenScope, tab: Int, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
++    val list = rememberLazyListState()
++    OnTabReselected(tab) { list.animateScrollToItem(0) }
++    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
++    LazyColumn(
++        state = list,
++        modifier = Modifier.fillMaxSize(),
++        contentPadding =
++            PaddingValues(start = 20.dp, end = 20.dp, top = top + 8.dp, bottom = scope.bottomPadding.calculateBottomPadding() + 16.dp),
++        content = content,
++    )
++}
++
++@Composable
++private fun PageTitle(text: String) {
++    Text(text, style = Ts.largeTitle, color = Au.colors.text, modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
++}
++
++@Composable
++private fun SectionTitle(text: String) {
++    Text(text, style = Ts.section, color = Au.colors.text, modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
++}
++
++/** The ticket card of the next theatre show, with a notch on each side of the tear line. */
++@Composable
++private fun NextShowTicket(onOpen: () -> Unit) {
++    val page = Au.colors.background
++    Column(
++        Modifier
++            .fillMaxWidth()
++            .clip(CardShape)
++            .background(Brush.linearGradient(listOf(Color(0xFF2B1259), Color(0xFF6A2A9E), Color(0xFFD50B62))))
++            .clickable(role = Role.Button, onClick = onOpen)
++            .padding(vertical = 16.dp),
++    ) {
++        Column(Modifier.padding(horizontal = 18.dp)) {
++            Text(stringResource(R.string.wk_next_show), style = Ts.secondary, color = Color.White.copy(alpha = 0.82f))
++            Text(stringResource(R.string.wk_next_show_empty), style = Ts.pageTitle, color = Color.White, modifier = Modifier.padding(top = 4.dp))
++        }
++        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
++            Box(Modifier.size(width = 9.dp, height = 18.dp).clip(RoundedCornerShape(topEnd = 9.dp, bottomEnd = 9.dp)).background(page))
++            Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(1.dp).background(Color.White.copy(alpha = 0.35f)))
++            Box(Modifier.size(width = 9.dp, height = 18.dp).clip(RoundedCornerShape(topStart = 9.dp, bottomStart = 9.dp)).background(page))
++        }
++        Text(stringResource(R.string.wk_see_theatre), style = Ts.chip, color = Color.White, modifier = Modifier.padding(horizontal = 18.dp))
++    }
++}
++
++@Composable
++private fun QuickTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
++    Column(
++        modifier.clip(CardShape).background(Au.colors.surface).clickable(role = Role.Button, onClick = onClick).padding(vertical = 14.dp),
++        horizontalAlignment = Alignment.CenterHorizontally,
++    ) {
++        Icon(icon, null, tint = Au.colors.accent, modifier = Modifier.size(24.dp))
++        Text(label, style = Ts.navLabel, color = Au.colors.text, modifier = Modifier.padding(top = 6.dp))
++    }
++}
++
++@Composable
++private fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
++    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++        labels.forEachIndexed { i, label ->
++            val on = i == selected
++            Box(
++                Modifier
++                    .weight(1f)
++                    .height(48.dp)
++                    .clip(CapsuleShape)
++                    .background(if (on) Au.colors.accent else Au.colors.surface)
++                    .clickable(role = Role.Tab) { onSelect(i) },
++                contentAlignment = Alignment.Center,
++            ) {
++                Text(label, style = Ts.chip, color = if (on) Au.colors.onAccent else Au.colors.text, maxLines = 1)
++            }
++        }
++    }
++}
++
++@Composable
++private fun Empty(text: String) {
++    Column(
++        Modifier.fillMaxWidth().padding(top = 16.dp).clip(CardShape).background(Au.colors.surface).padding(horizontal = 24.dp, vertical = 36.dp),
++        horizontalAlignment = Alignment.CenterHorizontally,
++    ) {
++        Text(text, style = Ts.secondary, color = Au.colors.muted, textAlign = TextAlign.Center)
++        Spacer(Modifier.height(2.dp))
++    }
++}
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/you/RecapPosterLayout.kt b/app/src/main/kotlin/com/auvalys/music/feature/you/RecapPosterLayout.kt
 index 47de823..f29155b 100644
 --- a/app/src/main/kotlin/com/auvalys/music/feature/you/RecapPosterLayout.kt
@@ -2064,6 +2287,78 @@ index 47de823..f29155b 100644
 -    const val ASPECT = 402f / 373f
 +    const val ASPECT = 632f / 414f
  }
+diff --git a/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt b/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt
+index 68478b1..3be64b6 100644
+--- a/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt
++++ b/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt
+@@ -152,18 +152,19 @@ class NavKeeper : androidx.lifecycle.ViewModel() {
+ 
+ /** A new navigator on the start tab: a launcher shortcut, else the "Tab awal" setting. */
+ private fun createNavigator(activity: Activity?, prefs: com.auvalys.music.core.settings.Prefs): Navigator {
+-    val fromShortcut =
++    val page =
+         when (activity?.intent?.action) {
+-            ACTION_OPEN_SEARCH -> Navigator.TAB_SEARCH
+-            ACTION_OPEN_LIBRARY -> Navigator.TAB_LIBRARY
+-            else -> null
++            ACTION_OPEN_SEARCH -> Route.Search
++            ACTION_OPEN_LIBRARY -> Route.Library
++            else ->
++                when (runCatching { prefs.now(LookPrefs.DefaultTab) }.getOrDefault(StartTab.HOME)) {
++                    StartTab.HOME -> null
++                    StartTab.SEARCH -> Route.Search
++                    StartTab.LIBRARY -> Route.Library
++                }
+         }
+-    val start = fromShortcut ?: when (runCatching { prefs.now(LookPrefs.DefaultTab) }.getOrDefault(StartTab.HOME)) {
+-        StartTab.HOME -> Navigator.TAB_HOME
+-        StartTab.SEARCH -> Navigator.TAB_SEARCH
+-        StartTab.LIBRARY -> Navigator.TAB_LIBRARY
+-    }
+-    return Navigator(start)
++    // search and the library are pages of the Lagu tab
++    return if (page == null) Navigator() else Navigator(Navigator.TAB_SONGS).also { it.open(page) }
+ }
+ 
+ /**
+@@ -191,8 +192,8 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
+         val listener =
+             Consumer<Intent> { intent ->
+                 when (intent.action) {
+-                    ACTION_OPEN_SEARCH -> nav.select(Navigator.TAB_SEARCH)
+-                    ACTION_OPEN_LIBRARY -> nav.select(Navigator.TAB_LIBRARY)
++                    ACTION_OPEN_SEARCH -> nav.openOnSongs(Route.Search)
++                    ACTION_OPEN_LIBRARY -> nav.openOnSongs(Route.Library)
+                 }
+             }
+         (activity as? ComponentActivity)?.addOnNewIntentListener(listener)
+@@ -340,7 +341,6 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
+     // re-tapping the Library tab scrolls the library to the top
+     LaunchedEffect(nav) {
+         androidx.compose.runtime.snapshotFlow { nav.reselectCount }.collect {
+-            if (nav.reselectedTab == Navigator.TAB_LIBRARY) com.auvalys.music.feature.library.LibraryScroll.toTop()
+         }
+     }
+     // tapping a tab while the player is open first collapses it
+@@ -370,7 +370,7 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
+                 if (rail) {
+                     val railShade =
+                         androidx.compose.animation.core.animateFloatAsState(
+-                            nav.current.route.let { if (it == Route.Home || it == Route.Library || it == Route.You) 1f else 0f },
++                            nav.current.route.let { if (it == Route.Home || it == Route.Library || it == Route.You || it == Route.Beranda || it == Route.Live || it == Route.Member) 1f else 0f },
+                             tween(350, easing = FastOutSlowInEasing),
+                             label = "railShade",
+                         )
+@@ -398,6 +398,9 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
+                                 saveable.SaveableStateProvider(entry.key) {
+                                     when (val r = entry.route) {
+                                         Route.Home -> HomeScreen(entry, yt, radioActions, nav::open, bottom, scopeOf(entry, forActions = radioActions))
++                                        Route.Beranda -> com.auvalys.music.feature.wotaku.BerandaPage(scopeOf(entry), nav)
++                                        Route.Live -> com.auvalys.music.feature.wotaku.LivePage(scopeOf(entry))
++                                        Route.Member -> com.auvalys.music.feature.wotaku.MemberPage(scopeOf(entry))
+                                         is Route.Settings -> SettingsHub(scopeOf(entry), r)
+                                         is Route.Feature ->
+                                             Features.screen(r.screenId)?.Content(scopeOf(entry, r.args))
 diff --git a/app/src/main/kotlin/com/auvalys/music/ui/components/AuvalysMark.kt b/app/src/main/kotlin/com/auvalys/music/ui/components/AuvalysMark.kt
 index 9cdf1ea..81b01a8 100644
 --- a/app/src/main/kotlin/com/auvalys/music/ui/components/AuvalysMark.kt
@@ -2463,6 +2758,487 @@ index 441bbbf..4d867f2 100644
                  arc = Decelerate.transform(step(t, 0f, 520f)),
                  bars = bars,
              )
+diff --git a/app/src/main/kotlin/com/auvalys/music/ui/nav/NavBar.kt b/app/src/main/kotlin/com/auvalys/music/ui/nav/NavBar.kt
+index c5e339f..e7923f1 100644
+--- a/app/src/main/kotlin/com/auvalys/music/ui/nav/NavBar.kt
++++ b/app/src/main/kotlin/com/auvalys/music/ui/nav/NavBar.kt
+@@ -90,7 +90,6 @@ import androidx.compose.ui.unit.DpOffset
+ import androidx.compose.ui.unit.LayoutDirection
+ import androidx.compose.ui.unit.dp
+ import com.auvalys.music.R
+-import com.auvalys.music.ui.icons.AuIcons
+ import com.auvalys.music.ui.theme.Au
+ import com.auvalys.music.ui.theme.CapsuleShape
+ import com.auvalys.music.ui.theme.GlassKind
+@@ -117,9 +116,14 @@ import kotlin.math.abs
+ import kotlin.math.roundToInt
+ import kotlin.math.sign
+ 
+-private val tabLabels = listOf(R.string.look_tab_home, R.string.look_tab_search, R.string.look_tab_library, R.string.look_tab_you)
++private val tabLabels = listOf(R.string.look_tab_home, R.string.tab_live, R.string.tab_songs, R.string.tab_member, R.string.tab_profile)
+ 
+-private fun tabIcon(i: Int, selected: Boolean = true): ImageVector = AuIcons.tab(i, selected)
++private fun tabIcon(i: Int, selected: Boolean = true): ImageVector = TabIcons.of(i, selected)
++
++/** Tabs inside the glass capsule; the last one (Profil) is the round button beside it. */
++private const val CAPSULE_TABS = 4
++
++private const val TAB_COUNT = 5
+ 
+ /**
+  * Folding of the Kaca bar on scroll (spec 5.5): the scrolled distance is summed per direction (reset when the direction
+@@ -219,7 +223,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+     val touchSlop = LocalViewConfiguration.current.touchSlop
+     val navState by rememberUpdatedState(nav)
+ 
+-    val pos = remember { Animatable(nav.tab.toFloat()) }
++    val pos = remember { Animatable(nav.tab.coerceAtMost(CAPSULE_TABS - 1).toFloat()) }
+     val press = remember { Animatable(0f) }
+     val sx = remember { Animatable(1f) }
+     val sy = remember { Animatable(1f) }
+@@ -260,7 +264,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+ 
+     // a tab change from elsewhere (back, shortcut, the rail): glide there
+     LaunchedEffect(nav.tab) {
+-        if (!held && gliding != nav.tab && tapJob?.isActive != true && pos.value != nav.tab.toFloat()) glideTo(nav.tab)
++        if (nav.tab < CAPSULE_TABS && !held && gliding != nav.tab && tapJob?.isActive != true && pos.value != nav.tab.toFloat()) glideTo(nav.tab)
+     }
+ 
+     fun tapTab(i: Int) {
+@@ -269,6 +273,11 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+             return
+         }
+         tapJob?.cancel()
++        // Profil is outside the capsule: nothing glides there
++        if (i >= CAPSULE_TABS) {
++            navState.select(i)
++            return
++        }
+         tapJob =
+             scope.launch {
+                 // swell in place, build the page in the next frame, glide two frames later
+@@ -294,21 +303,24 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+     val combined = if (sampling) rememberCombinedBackdrop(pageBackdrop!!, tabCopy) else null
+     val veil = veilOf(GlassKind.BAR, c.dark, material)
+ 
+-    BoxWithConstraints(modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 6.dp).height(barHeight)) {
++    BoxWithConstraints(modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp).height(barHeight)) {
+         val density = LocalDensity.current
+         val fullPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+         val barPx = with(density) { barHeight.toPx() }
+         val padPx = with(density) { 4.dp.toPx() }
+-        val tabWidthPx = (fullPx - 2 * padPx) / 4f
++        // the capsule leaves room for the round Profil button and a gap
++        val capsulePx = (fullPx - barPx - with(density) { 8.dp.toPx() }).coerceAtLeast(1f)
++        val capsuleWidth = with(density) { capsulePx.toDp() }
++        val tabWidthPx = (capsulePx - 2 * padPx) / CAPSULE_TABS
+         val puckH = barHeight * 0.875f
+         val puckHpx = with(density) { puckH.toPx() }
+-        fun puckLeft(p: Float): Float = if (rtl) fullPx - padPx - (p + 1f) * tabWidthPx else padPx + p * tabWidthPx
++        fun puckLeft(p: Float): Float = if (rtl) capsulePx - padPx - (p + 1f) * tabWidthPx else padPx + p * tabWidthPx
+         val glowCenterX = { puckLeft(pos.value) + tabWidthPx / 2f }
+         // the bar swells by about 16 dp while the puck is pressed (remembered, so the glass keeps its node)
+         val swellBlock: GraphicsLayerScope.() -> Unit =
+-            remember(fullPx) {
++            remember(capsulePx) {
+                 {
+-                    val s = 1f + (16.dp.toPx() / fullPx) * press.value
++                    val s = 1f + (16.dp.toPx() / capsulePx) * press.value
+                     scaleX = s
+                     scaleY = s
+                 }
+@@ -327,11 +339,13 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+             if (barShown) {
+                 Box(
+                     Modifier
+-                        .fillMaxSize()
++                        .width(capsuleWidth)
++                        .fillMaxHeight()
++                        .align(Alignment.CenterStart)
+                         .graphicsLayer {
+                             val p = fold.value
+                             transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
+-                            scaleX = 1f + (barPx / fullPx - 1f) * p
++                            scaleX = 1f + (barPx / capsulePx - 1f) * p
+                             alpha = ((0.75f - p) / 0.2f).coerceIn(0f, 1f)
+                             translationX = shift.value
+                         }
+@@ -341,7 +355,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+                             awaitEachGesture {
+                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                 val left = puckLeft(pos.value)
+-                                if (down.position.x < left || down.position.x > left + tabWidthPx) return@awaitEachGesture
++                                if (navState.tab >= CAPSULE_TABS || down.position.x < left || down.position.x > left + tabWidthPx) return@awaitEachGesture
+                                 down.consume()
+                                 tapJob?.cancel()
+                                 held = true
+@@ -354,7 +368,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+                                 val tracker = VelocityTracker()
+                                 tracker.addPosition(down.uptimeMillis, down.position)
+                                 val longPress =
+-                                    if (startTab == Navigator.TAB_SEARCH) {
++                                    if (startTab == Navigator.TAB_SONGS) {
+                                         scope.launch {
+                                             kotlinx.coroutines.delay(longPressMs)
+                                             if (!moved && held) {
+@@ -381,7 +395,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+                                     tracker.addPosition(change.uptimeMillis, change.position)
+                                     val p = (startPos + (if (rtl) -accum else accum) / tabWidthPx).coerceIn(0f, 3f)
+                                     dragVelocity.floatValue = tracker.calculateVelocity().x / tabWidthPx * (if (rtl) -1f else 1f)
+-                                    val f = (accum / fullPx).coerceIn(-1f, 1f)
++                                    val f = (accum / capsulePx).coerceIn(-1f, 1f)
+                                     scope.launch {
+                                         pos.snapTo(p)
+                                         shift.snapTo(4.dp.toPx() * sign(f) * easeOut(abs(f)))
+@@ -474,10 +488,10 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+                                     horizontalAlignment = Alignment.CenterHorizontally,
+                                     verticalArrangement = Arrangement.Center,
+                                 ) {
+-                                    Icon(tabIcon(i, nav.tab == i), null, tint = c.text, modifier = Modifier.size(iconSize))
++                                    Icon(tabIcon(i, nav.tab == i), null, tint = c.accent, modifier = Modifier.size(iconSize))
+                                     if (!slim) {
+                                         Spacer(Modifier.height(2.dp))
+-                                        Text(stringResource(tabLabels[i]), style = Au.type.label, color = c.text, maxLines = 1)
++                                        Text(stringResource(tabLabels[i]), style = Au.type.label, color = c.accent, maxLines = 1)
+                                     }
+                                 }
+                             }
+@@ -485,6 +499,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+                     }
+                     // the puck, above the tabs; its swell and stretch are a layer transform, so what it shows through its
+                     // lens stays registered with the bar instead of being magnified a second time
++                    val puckShown by animateFloatAsState(if (nav.tab < CAPSULE_TABS) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "puck")
+                     Puck(
+                         sampling = sampleNow,
+                         material = material,
+@@ -498,7 +513,10 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+                                     val placeable = m.measure(Constraints.fixed(w, h))
+                                     layout(w, h) { placeable.place(0, 0) }
+                                 }
+-                                .graphicsLayer { translationX = puckLeft(pos.value) },
++                                .graphicsLayer {
++                                    translationX = puckLeft(pos.value)
++                                    alpha = puckShown
++                                },
+                         layerBlock = {
+                             // velocity squash: v in fractions of the full travel per second
+                             val v = abs(if (pos.isRunning) pos.velocity else dragVelocity.floatValue) / 3f
+@@ -509,6 +527,40 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
+                     )
+                 }
+             }
++            // ---- the round Profil button ----
++            if (barShown) {
++                val selected = nav.tab == Navigator.TAB_PROFILE
++                val interactions = remember { MutableInteractionSource() }
++                val pressed by interactions.collectIsPressedAsState()
++                val swell by animateFloatAsState(if (pressed) 1.14f else 1f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "profile")
++                val chosen by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "chosen")
++                Box(
++                    Modifier
++                        .size(barHeight)
++                        .align(Alignment.CenterEnd)
++                        .graphicsLayer {
++                            val p = fold.value
++                            translationX = (if (rtl) 1f else -1f) * (fullPx - barPx) * p
++                            val s = swell * (1f - 0.28f * p)
++                            scaleX = s
++                            scaleY = s
++                            alpha = ((0.75f - p) / 0.2f).coerceIn(0f, 1f)
++                        }
++                        .glass(CapsuleShape, GlassKind.BAR)
++                        .clip(CapsuleShape)
++                        .semantics { role = Role.Tab }
++                        .combinedClickable(interactionSource = interactions, indication = null, enabled = !folded, onClick = { tapTab(Navigator.TAB_PROFILE) }),
++                    contentAlignment = Alignment.Center,
++                ) {
++                    Box(Modifier.fillMaxSize().padding(4.dp).clip(CapsuleShape).drawBehind { drawRect(c.accent.copy(alpha = 0.16f * chosen)) })
++                    Icon(
++                        tabIcon(Navigator.TAB_PROFILE, selected),
++                        stringResource(tabLabels[Navigator.TAB_PROFILE]),
++                        tint = if (selected) c.accent else c.text.copy(alpha = 0.62f),
++                        modifier = Modifier.size(iconSize),
++                    )
++                }
++            }
+             // ---- the folded pill ----
+             if (pillShown) {
+                 val pillInteractions = remember { MutableInteractionSource() }
+@@ -574,7 +626,7 @@ private fun Puck(
+ ) {
+     val c = Au.colors
+     val dark = c.dark
+-    val rest = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f)
++    val rest = c.accent.copy(alpha = if (dark) 0.20f else 0.13f)
+     if (sampling && combined != null) {
+         Box(
+             modifier.drawBackdrop(
+@@ -642,7 +694,7 @@ private fun TabItem(index: Int, selected: Boolean, slim: Boolean, iconSize: Dp,
+     val c = Au.colors
+     val haptic = LocalHapticFeedback.current
+     // ink, the others ink at 62 %; switches instantly with the route (Kaca)
+-    val tint = if (selected) c.text else c.text.copy(alpha = 0.62f)
++    val tint = if (selected) c.accent else c.text.copy(alpha = 0.62f)
+     Column(
+         modifier
+             .semantics { role = Role.Tab }
+@@ -652,7 +704,7 @@ private fun TabItem(index: Int, selected: Boolean, slim: Boolean, iconSize: Dp,
+                 indication = null,
+                 enabled = enabled,
+                 onClick = onTap,
+-                onLongClick = if (index == Navigator.TAB_SEARCH) ({
++                onLongClick = if (index == Navigator.TAB_SONGS) ({
+                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                     gestures.onSearchLongPress()
+                 }) else null,
+@@ -739,11 +791,11 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
+                     awaitEachGesture {
+                         val down = awaitFirstDown(requireUnconsumed = false)
+                         scope.launch { pressA.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 700f)) }
+-                        val tabW = size.width / 4f
+-                        fun tabAt(x: Float) = ((if (rtl) size.width - x else x) / tabW).toInt().coerceIn(0, 3)
++                        val tabW = size.width / TAB_COUNT.toFloat()
++                        fun tabAt(x: Float) = ((if (rtl) size.width - x else x) / tabW).toInt().coerceIn(0, TAB_COUNT - 1)
+                         var longJob: Job? = null
+                         var longDone = false
+-                        if (tabAt(down.position.x) == Navigator.TAB_SEARCH) {
++                        if (tabAt(down.position.x) == Navigator.TAB_SONGS) {
+                             longJob =
+                                 scope.launch {
+                                     kotlinx.coroutines.delay(longPressMs)
+@@ -771,11 +823,11 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
+                             val shown =
+                                 when {
+                                     raw < 0f -> (raw * 0.45f).coerceAtLeast(-0.28f)
+-                                    raw > 3f -> (3f + (raw - 3f) * 0.45f).coerceAtMost(3.28f)
++                                    raw > TAB_COUNT - 1f -> (TAB_COUNT - 1f + (raw - TAB_COUNT + 1f) * 0.45f).coerceAtMost(TAB_COUNT - 0.72f)
+                                     else -> raw
+                                 }
+                             scope.launch { pos.snapTo(shown) }
+-                            val n = shown.roundToInt().coerceIn(0, 3)
++                            val n = shown.roundToInt().coerceIn(0, TAB_COUNT - 1)
+                             if (n != nearest) {
+                                 nearest = n
+                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+@@ -793,7 +845,7 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
+                         dragging = false
+                         val v = tracker.calculateVelocity().x * (if (rtl) -1f else 1f)
+                         val projected = pos.value + v / tabW * 0.18f
+-                        val target = projected.roundToInt().coerceIn(0, 3)
++                        val target = projected.roundToInt().coerceIn(0, TAB_COUNT - 1)
+                         scope.launch { stretch.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 500f)) }
+                         scope.launch { pressA.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 520f)) }
+                         scope.launch { pos.animateTo(target.toFloat(), spring(dampingRatio = 0.55f, stiffness = 360f)) }
+@@ -804,7 +856,7 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
+                     }
+                 },
+         ) {
+-            val tabW = constraints.maxWidth / 4f
++            val tabW = constraints.maxWidth / TAB_COUNT.toFloat()
+             val gap = with(density) { 8.dp.toPx() }
+             val base = with(density) { 46.dp.toPx() }
+             // the pill
+@@ -812,7 +864,7 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
+                 Modifier
+                     .layout { m, cons ->
+                         var w = base
+-                        for (i in 0..3) w += closeness(i) * (labelWidths[i] + gap)
++                        for (i in 0 until TAB_COUNT) w += closeness(i) * (labelWidths[i] + gap)
+                         val wi = w.roundToInt()
+                         val placeable = m.measure(Constraints.fixed(wi, cons.maxHeight))
+                         layout(wi, cons.maxHeight) {
+@@ -830,7 +882,7 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
+                     .border(1.dp, c.text.copy(alpha = 0.16f), pillShape),
+             )
+             Row(Modifier.fillMaxSize()) {
+-                for (i in 0..3) {
++                for (i in 0 until TAB_COUNT) {
+                     val active = if (dragging) pos.value.roundToInt() == i else nav.tab == i
+                     val tint by animateColorAsState(if (active) c.text else c.text.copy(alpha = 0.62f), tween(180), label = "tint")
+                     val scale by animateFloatAsState(if (active) 1.12f else 1f, spring(dampingRatio = 0.45f, stiffness = 1500f), label = "tab")
+@@ -917,7 +969,7 @@ fun SideRail(
+         horizontalAlignment = Alignment.CenterHorizontally,
+         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+     ) {
+-        for (i in 0..3) {
++        for (i in 0 until TAB_COUNT) {
+             val selected = nav.tab == i
+             val tint = if (selected) c.text else c.text.copy(alpha = 0.62f)
+             Box(
+@@ -929,7 +981,7 @@ fun SideRail(
+                     .background(if (selected) c.text.copy(alpha = 0.10f) else Color.Transparent)
+                     .combinedClickable(
+                         onClick = { nav.select(i) },
+-                        onLongClick = if (i == Navigator.TAB_SEARCH) ({
++                        onLongClick = if (i == Navigator.TAB_SONGS) ({
+                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                             gestures.onSearchLongPress()
+                         }) else null,
+diff --git a/app/src/main/kotlin/com/auvalys/music/ui/nav/Navigator.kt b/app/src/main/kotlin/com/auvalys/music/ui/nav/Navigator.kt
+index 65e0a7e..1607675 100644
+--- a/app/src/main/kotlin/com/auvalys/music/ui/nav/Navigator.kt
++++ b/app/src/main/kotlin/com/auvalys/music/ui/nav/Navigator.kt
+@@ -20,14 +20,24 @@ import kotlinx.coroutines.launch
+ import java.util.UUID
+ 
+ sealed interface Route {
++    /** The first tab: the JKT48 front page. */
++    data object Beranda : Route
++
++    /** The Live tab: members live now, the theatre and replays. */
++    data object Live : Route
++
++    /** The Member tab. */
++    data object Member : Route
++
++    /** The music feed, shown as the "Lagu" tab. */
+     data object Home : Route
+ 
+     data object Search : Route
+ 
+-    /** The Library tab; it shows the screen a feature registered as "library". */
++    /** The library page (opened from Lagu); it shows the screen a feature registered as "library". */
+     data object Library : Route
+ 
+-    /** The You tab ("Kamu"); it shows the screen a feature registered as "you". */
++    /** The Profil tab; it shows the screen a feature registered as "you". */
+     data object You : Route
+ 
+     data class Album(val browseId: String) : Route
+@@ -59,11 +69,11 @@ class Entry(val route: Route) {
+ }
+ 
+ /**
+- * Four tabs (Home, Search, Library, You), each with its own back stack. Tabs cannot be hidden or reordered.
+- * [startTab] is the "Default open tab" setting (0 Home, 1 Search, 2 Library) or a launcher shortcut.
++ * Five tabs (Beranda, Live, Lagu, Member, Profil), each with its own back stack. Tabs cannot be hidden or reordered.
++ * Search and the library are pages opened from Lagu. [startTab] is the "Default open tab" setting or a launcher shortcut.
+  */
+ class Navigator(startTab: Int = TAB_HOME) {
+-    val tabs = listOf(Route.Home, Route.Search, Route.Library, Route.You)
++    val tabs = listOf(Route.Beranda, Route.Live, Route.Home, Route.Member, Route.You)
+     private val stacks = tabs.map { mutableStateListOf(Entry(it)) }
+ 
+     var tab by mutableIntStateOf(startTab.coerceIn(0, tabs.lastIndex))
+@@ -155,6 +165,12 @@ class Navigator(startTab: Int = TAB_HOME) {
+         while (s.size > hub + 1) s.removeAt(s.lastIndex).dispose()
+     }
+ 
++    /** Shows [page] on top of the Lagu tab (search and the library, from a shortcut or a link). */
++    fun openOnSongs(page: Route) {
++        if (tab != TAB_SONGS) select(TAB_SONGS)
++        if (current.route != page) open(page)
++    }
++
+     fun select(i: Int) {
+         if (i !in tabs.indices) return
+         if (tab == i) {
+@@ -173,9 +189,10 @@ class Navigator(startTab: Int = TAB_HOME) {
+ 
+     companion object {
+         const val TAB_HOME = 0
+-        const val TAB_SEARCH = 1
+-        const val TAB_LIBRARY = 2
+-        const val TAB_YOU = 3
++        const val TAB_LIVE = 1
++        const val TAB_SONGS = 2
++        const val TAB_MEMBER = 3
++        const val TAB_PROFILE = 4
+ 
+         /** Feature screens that exist once in the app (the Dengar Bersama room); features add theirs at start. */
+         val singleScreens: MutableSet<String> = java.util.concurrent.CopyOnWriteArraySet()
+diff --git a/app/src/main/kotlin/com/auvalys/music/ui/nav/TabIcons.kt b/app/src/main/kotlin/com/auvalys/music/ui/nav/TabIcons.kt
+new file mode 100644
+index 0000000..4c4ee49
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/ui/nav/TabIcons.kt
+@@ -0,0 +1,49 @@
++package com.auvalys.music.ui.nav
++
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.SolidColor
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.StrokeJoin
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.graphics.vector.PathParser
++import androidx.compose.ui.unit.dp
++import com.auvalys.music.ui.icons.AuIcons
++
++/** The icons of the five tabs: house, notes and person from the app's set; broadcast and group drawn here. */
++internal object TabIcons {
++    fun of(tab: Int, selected: Boolean): ImageVector =
++        when (tab) {
++            Navigator.TAB_LIVE -> if (selected) liveSelected else live
++            Navigator.TAB_SONGS -> AuIcons.tab(2, selected)
++            Navigator.TAB_MEMBER -> if (selected) membersSelected else members
++            Navigator.TAB_PROFILE -> AuIcons.tab(3, selected)
++            else -> AuIcons.tab(0, selected)
++        }
++
++    private const val DOT = "M12 9.6a2.4 2.4 0 1 0 0 4.8a2.4 2.4 0 1 0 0-4.8Z"
++    private const val WAVES =
++        "M8.1 8.1a5.5 5.5 0 0 0 0 7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 5.3a9.5 9.5 0 0 1 0 13.4"
++    private const val FRONT_HEAD = "M9.2 4.9a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8Z"
++    private const val FRONT_BODY = "M2.9 19.6c0-3.4 2.8-5.5 6.3-5.5s6.3 2.1 6.3 5.5Z"
++    private const val BACK = "M15.8 5.2a3 3 0 0 1 0 5.8M18.1 14.5c1.9 0.8 3.1 2.6 3.1 5.1"
++
++    private val live by lazy { icon("Live", stroked = listOf(WAVES), filled = listOf(DOT), width = 1.6f) }
++    private val liveSelected by lazy { icon("LiveSelected", stroked = listOf(WAVES), filled = listOf(DOT), width = 2.2f) }
++    private val members by lazy { icon("Members", stroked = listOf(FRONT_HEAD, FRONT_BODY, BACK), filled = emptyList(), width = 1.6f) }
++    private val membersSelected by lazy { icon("MembersSelected", stroked = listOf(BACK), filled = listOf(FRONT_HEAD, FRONT_BODY), width = 2.1f) }
++
++    private fun icon(name: String, stroked: List<String>, filled: List<String>, width: Float): ImageVector {
++        val builder = ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
++        for (data in filled) builder.addPath(PathParser().parsePathString(data).toNodes(), fill = SolidColor(Color.Black))
++        for (data in stroked) {
++            builder.addPath(
++                PathParser().parsePathString(data).toNodes(),
++                stroke = SolidColor(Color.Black),
++                strokeLineWidth = width,
++                strokeLineCap = StrokeCap.Round,
++                strokeLineJoin = StrokeJoin.Round,
++            )
++        }
++        return builder.build()
++    }
++}
+diff --git a/app/src/main/kotlin/com/auvalys/music/ui/screens/SearchScreen.kt b/app/src/main/kotlin/com/auvalys/music/ui/screens/SearchScreen.kt
+index 5b3cd33..ba3ceb4 100644
+--- a/app/src/main/kotlin/com/auvalys/music/ui/screens/SearchScreen.kt
++++ b/app/src/main/kotlin/com/auvalys/music/ui/screens/SearchScreen.kt
+@@ -191,10 +191,6 @@ private fun SearchPage(model: SearchModel, actions: ItemActions, bottomPadding:
+     LaunchedEffect(Unit) { if (field != model.text) model.type(field) else model.refreshSuggestions() }
+     // re-tapping the Search tab focuses the field and opens the keyboard (spec 3.1)
+     if (!standalone) {
+-        com.auvalys.music.ui.nav.OnTabReselected(com.auvalys.music.ui.nav.Navigator.TAB_SEARCH) {
+-            kotlinx.coroutines.delay(150)
+-            runCatching { requester.requestFocus() }
+-        }
+     }
+ 
+     val inResults = model.submitted != null || standalone
+diff --git a/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeRoot.kt b/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeRoot.kt
+index 002d68f..3278b0d 100644
+--- a/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeRoot.kt
++++ b/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeRoot.kt
+@@ -157,7 +157,7 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
+     val restPx = with(density) { 6.dp.toPx() }
+     val ui = rememberCoroutineScope()
+     // re-tapping Beranda scrolls to the top; back with a chip selected clears the chip (spec 2.1)
+-    OnTabReselected(com.auvalys.music.ui.nav.Navigator.TAB_HOME) { list.animateScrollToItem(0) }
++    OnTabReselected(com.auvalys.music.ui.nav.Navigator.TAB_SONGS) { list.animateScrollToItem(0) }
+     BackHandler(enabled = chip != null) { HomeData.selectChip(graph, null) }
+     val collapse: () -> Float = {
+         if (chip != null || list.firstVisibleItemIndex > 0) 1f else largeTitleCollapse(list.firstVisibleItemScrollOffset - restPx, rowPx)
+@@ -191,6 +191,8 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
+                         item(key = "greeting") {
+                             Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                 LargeTitleRow(stringResource(greeting()), collapse)
++                                // search and the library have no tab of their own: they open from here
++                                com.auvalys.music.feature.wotaku.SongsShortcuts({ open(Route.Search) }, { open(Route.Library) })
+                                 if (playAgain.isNotEmpty()) PlayAgain(playAgain, screen)
+                             }
+                         }
 diff --git a/app/src/main/kotlin/com/auvalys/music/ui/theme/Theme.kt b/app/src/main/kotlin/com/auvalys/music/ui/theme/Theme.kt
 index 850b75d..205b21b 100644
 --- a/app/src/main/kotlin/com/auvalys/music/ui/theme/Theme.kt
@@ -170844,9 +171620,18 @@ index ac4fa07..84f1528 100644
      <string name="live_leave">Leave</string>
      <string name="live_leave_question">Leave this room?</string>
 diff --git a/app/src/main/res/values-en/strings_look.xml b/app/src/main/res/values-en/strings_look.xml
-index fb8aaf4..254e828 100644
+index fb8aaf4..a4a4e78 100644
 --- a/app/src/main/res/values-en/strings_look.xml
 +++ b/app/src/main/res/values-en/strings_look.xml
+@@ -4,7 +4,7 @@
+     <string name="look_tab_home">Home</string>
+     <string name="look_tab_search">Search</string>
+     <string name="look_tab_library">Library</string>
+-    <string name="look_tab_you">You</string>
++    <string name="look_tab_you">Profile</string>
+ 
+     <!-- common -->
+     <string name="look_ok">OK</string>
 @@ -97,7 +97,7 @@
      <string name="look_streak_home">Streak on Home</string>
      <string name="look_high_refresh">High refresh rate</string>
@@ -170899,7 +171684,7 @@ index fb8aaf4..254e828 100644
      <string name="look_merchant">Merchant name</string>
      <string name="look_mode_system_a11y">System mode</string>
      <string name="look_mode_light_a11y">Light mode</string>
-@@ -239,9 +239,13 @@
+@@ -239,9 +239,28 @@
      <string name="look_mode_black_a11y">Pure black mode</string>
      <string name="look_palette_a11y">%1$s palette</string>
      <string name="look_weight_thick">Bold</string>
@@ -170913,6 +171698,21 @@ index fb8aaf4..254e828 100644
 +    <string name="look_made_by">Made by</string>
 +    <string name="look_based_on">Based on</string>
 +    <string name="look_source">Source code</string>
++    <string name="tab_live">Live</string>
++    <string name="tab_songs">Songs</string>
++    <string name="tab_member">Members</string>
++    <string name="tab_profile">Profile</string>
++    <string name="wk_news">Latest news</string>
++    <string name="wk_news_empty">News is not connected yet.</string>
++    <string name="wk_theatre">Theatre</string>
++    <string name="wk_replay">Replays</string>
++    <string name="wk_live_empty">Live data is not connected yet.</string>
++    <string name="wk_theatre_empty">The theatre schedule is not connected yet.</string>
++    <string name="wk_replay_empty">Replays are not connected yet.</string>
++    <string name="wk_member_empty">Member data is not connected yet.</string>
++    <string name="wk_next_show">Next show</string>
++    <string name="wk_next_show_empty">No schedule connected yet</string>
++    <string name="wk_see_theatre">Open the theatre schedule</string>
  </resources>
 diff --git a/app/src/main/res/values-en/strings_menus.xml b/app/src/main/res/values-en/strings_menus.xml
 index 6d29ddf..269faab 100644
@@ -171391,9 +172191,18 @@ index 06d49fb..11fbd93 100644
      <string name="live_leave">Keluar</string>
      <string name="live_leave_question">Keluar dari ruang ini?</string>
 diff --git a/app/src/main/res/values/strings_look.xml b/app/src/main/res/values/strings_look.xml
-index bcd6c5b..6995f90 100644
+index bcd6c5b..edba062 100644
 --- a/app/src/main/res/values/strings_look.xml
 +++ b/app/src/main/res/values/strings_look.xml
+@@ -4,7 +4,7 @@
+     <string name="look_tab_home">Beranda</string>
+     <string name="look_tab_search">Cari</string>
+     <string name="look_tab_library">Pustaka</string>
+-    <string name="look_tab_you">Kamu</string>
++    <string name="look_tab_you">Profil</string>
+ 
+     <!-- common -->
+     <string name="look_ok">Oke</string>
 @@ -97,7 +97,7 @@
      <string name="look_streak_home">Streak di Beranda</string>
      <string name="look_high_refresh">Aktifkan refresh rate tinggi</string>
@@ -171442,7 +172251,7 @@ index bcd6c5b..6995f90 100644
      <string name="look_merchant">Nama merchant</string>
      <string name="look_mode_system_a11y">Mode sistem</string>
      <string name="look_mode_light_a11y">Mode terang</string>
-@@ -239,9 +239,13 @@
+@@ -239,9 +239,28 @@
      <string name="look_mode_black_a11y">Mode hitam pekat</string>
      <string name="look_palette_a11y">Palet %1$s</string>
      <string name="look_weight_thick">Tebal</string>
@@ -171456,6 +172265,21 @@ index bcd6c5b..6995f90 100644
 +    <string name="look_made_by">Dibuat oleh</string>
 +    <string name="look_based_on">Berbasis</string>
 +    <string name="look_source">Kode sumber</string>
++    <string name="tab_live">Live</string>
++    <string name="tab_songs">Lagu</string>
++    <string name="tab_member">Member</string>
++    <string name="tab_profile">Profil</string>
++    <string name="wk_news">Berita terbaru</string>
++    <string name="wk_news_empty">Berita belum tersambung.</string>
++    <string name="wk_theatre">Teater</string>
++    <string name="wk_replay">Replay</string>
++    <string name="wk_live_empty">Data live belum tersambung.</string>
++    <string name="wk_theatre_empty">Jadwal teater belum tersambung.</string>
++    <string name="wk_replay_empty">Replay belum tersambung.</string>
++    <string name="wk_member_empty">Data member belum tersambung.</string>
++    <string name="wk_next_show">Show berikutnya</string>
++    <string name="wk_next_show_empty">Jadwal belum tersambung</string>
++    <string name="wk_see_theatre">Buka jadwal teater</string>
  </resources>
 diff --git a/app/src/main/res/values/strings_menus.xml b/app/src/main/res/values/strings_menus.xml
 index 5406f05..a03e2cc 100644

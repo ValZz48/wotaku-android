@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index b7f2f02..f13ea13 100644
+index b7f2f02..16e06d3 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -149,8 +149,9 @@ abstract class NoticesTask : DefaultTask() {
@@ -39,6 +39,15 @@ index b7f2f02..f13ea13 100644
          // the salt of the sealed strings (not secret); the Google client id is sealed too, no longer a BuildConfig field
          buildConfigField("String", "SEAL_SALT", "\"$sealSalt\"")
      }
+@@ -527,6 +527,8 @@ dependencies {
+     implementation("androidx.compose.material3:material3:1.5.0-alpha28")
+ 
+     implementation("androidx.media3:media3-exoplayer:1.10.1")
++    implementation("androidx.media3:media3-exoplayer-hls:1.10.1")
++    implementation("androidx.media3:media3-ui:1.10.1")
+     implementation("androidx.media3:media3-session:1.10.1")
+     implementation("androidx.media3:media3-datasource-okhttp:1.10.1")
+     // lyrics share video: H.264 + AAC MP4 from drawn frames and a clip of the song (Apache-2.0, same version as the player)
 diff --git a/app/licenses/components.json b/app/licenses/components.json
 index f04f88e..73196bc 100644
 --- a/app/licenses/components.json
@@ -1217,7 +1226,7 @@ index 2ad4220..e672bd8 100644
  # google.client (the public Google Web client id of the sign-in) is not listed here: the build adds it from the Gradle
  # property auvalysGoogleWebClientId, and leaves it out when that property is empty (no sign-in then).
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index fc265ba..4359967 100644
+index fc265ba..262d4ad 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -42,7 +42,7 @@
@@ -1576,6 +1585,18 @@ index fc265ba..4359967 100644
          </activity>
  
          <!-- lyrics over the lock screen: own task, hidden from recents -->
+@@ -736,5 +431,11 @@
+                 tools:node="remove" />
+         </provider>
+ 
++        <!-- WOTAKU: a member's live stream -->
++        <activity
++            android:name=".feature.wotaku.LiveActivity"
++            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
++            android:exported="false"
++            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+     </application>
+ </manifest>
 diff --git a/app/src/main/kotlin/com/auvalys/music/AuvalysApp.kt b/app/src/main/kotlin/com/auvalys/music/AuvalysApp.kt
 index 4928480..7397ee3 100644
 --- a/app/src/main/kotlin/com/auvalys/music/AuvalysApp.kt
@@ -1995,6 +2016,37 @@ index 7f62ed1..1ab3f43 100644
 -    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 -    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 -}
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/account/AccountUi.kt b/app/src/main/kotlin/com/auvalys/music/feature/account/AccountUi.kt
+index 47b2874..eea96d0 100644
+--- a/app/src/main/kotlin/com/auvalys/music/feature/account/AccountUi.kt
++++ b/app/src/main/kotlin/com/auvalys/music/feature/account/AccountUi.kt
+@@ -89,7 +89,7 @@ internal object AccountScreens {
+ }
+ 
+ /**
+- * The account block of the You tab and Settings (12.2): the YouTube Music tile and the Spotify tile side by side,
++ * The account block of the You tab and Settings (12.2): the YouTube Music tile,
+  * [underTiles] (the settings hub puts its Auvalys PC row there), and, while signed in, the "Auto-sync with account"
+  * switch and "Log out". Other features only call this.
+  */
+@@ -97,7 +97,6 @@ internal object AccountScreens {
+ fun AccountBlock(scope: ScreenScope, modifier: Modifier = Modifier, underTiles: @Composable () -> Unit = {}) {
+     val session by YtSession.state.collectAsState()
+     var logout by remember { mutableStateOf(false) }
+-    val spotify = YtScreens.exists(YtScreens.SPOTIFY)
+     Column(modifier.fillMaxWidth()) {
+         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+             val s = session
+@@ -119,9 +118,6 @@ fun AccountBlock(scope: ScreenScope, modifier: Modifier = Modifier, underTiles:
+                 },
+                 onClick = open,
+             )
+-            if (spotify) {
+-                com.auvalys.music.feature.spotify.SpotifyAccountTile(onClick = { scope.openIfExists(YtScreens.SPOTIFY) }, modifier = Modifier.weight(1f).fillMaxHeight())
+-            }
+         }
+         underTiles()
+         if (session != null) {
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/appearance/LauncherIcons.kt b/app/src/main/kotlin/com/auvalys/music/feature/appearance/LauncherIcons.kt
 index c64645c..7f4ca96 100644
 --- a/app/src/main/kotlin/com/auvalys/music/feature/appearance/LauncherIcons.kt
@@ -2050,14 +2102,453 @@ index 22adce1..ba5341c 100644
                  SwitchRow(prefs, LookPrefs.DynamicIconColors, R.string.look_dynamic_icon_colors, R.string.look_dynamic_icon_colors_desc, icon = AuIcons.Palette)
              }
              SettingsSection(R.string.settings_sec_navigation) {
-diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/appearance/LookPrefs.kt b/app/src/main/kotlin/com/auvalys/music/feature/appearance/LookPrefs.kt
+index 43bd14e..9c8b116 100644
+--- a/app/src/main/kotlin/com/auvalys/music/feature/appearance/LookPrefs.kt
++++ b/app/src/main/kotlin/com/auvalys/music/feature/appearance/LookPrefs.kt
+@@ -71,7 +71,7 @@ object LookPrefs {
+ 
+     /** Launcher icon id (see [LauncherIcons]). */
+     val LauncherIcon = Pref.string("look_launcher_icon", "default")
+-    val Theme = Pref.enum("look_theme_mode", ThemeMode.SYSTEM)
++    val Theme = Pref.enum("look_theme_mode", ThemeMode.LIGHT)
+     val ShadeEffect = Pref.enum("look_shade", Shade.SOFT)
+     val Font = Pref.string("look_font", "default")
+ 
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/GooeyMenu.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/GooeyMenu.kt
 new file mode 100644
-index 0000000..7db49f5
+index 0000000..f45cc68
 --- /dev/null
-+++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
-@@ -0,0 +1,217 @@
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/GooeyMenu.kt
+@@ -0,0 +1,144 @@
 +package com.auvalys.music.feature.wotaku
 +
++import android.os.Build
++import androidx.activity.compose.BackHandler
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.spring
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.offset
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.rotate
++import androidx.compose.ui.graphics.RenderEffect
++import androidx.compose.ui.graphics.asComposeRenderEffect
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.IntOffset
++import androidx.compose.ui.unit.dp
++import com.auvalys.music.R
++import com.auvalys.music.ui.components.Ts
++import com.auvalys.music.ui.icons.AuIcons
++import com.auvalys.music.ui.theme.Au
++import com.auvalys.music.ui.theme.CapsuleShape
++import kotlin.math.roundToInt
++
++class MenuAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
++
++private val Size = 56.dp
++private val Step = 68.dp
++
++/**
++ * The "+" button: its actions pull out of it like drops of one liquid. The circles are drawn in their own blurred and
++ * thresholded layer (Android 12 and newer; older phones show plain circles), the icons and labels stay sharp above it.
++ */
++@Composable
++fun GooeyMenu(actions: List<MenuAction>, bottom: Dp) {
++    var expanded by remember { mutableStateOf(false) }
++    val progress by animateFloatAsState(if (expanded) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 260f), label = "goo")
++    val step = with(LocalDensity.current) { Step.toPx() }
++    val blur = with(LocalDensity.current) { 9.dp.toPx() }
++    val effect = remember(blur) { gooEffect(blur) }
++    val accent = Au.colors.accent
++    val onAccent = Au.colors.onAccent
++    fun lift(i: Int) = IntOffset(0, -(step * (i + 1) * progress).roundToInt())
++
++    BackHandler(enabled = expanded) { expanded = false }
++    Box(Modifier.fillMaxSize()) {
++        if (expanded) {
++            Box(
++                Modifier
++                    .fillMaxSize()
++                    .background(Au.colors.scrim.copy(alpha = 0.25f))
++                    .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = stringResource(R.string.wk_menu_close)) { expanded = false },
++            )
++        }
++        // the liquid: circles only, with room around them for the blur
++        Box(
++            Modifier
++                .align(Alignment.BottomEnd)
++                .padding(end = 4.dp, bottom = bottom - 16.dp)
++                .width(Size + 32.dp)
++                .height(Size + Step * actions.size + 32.dp)
++                .graphicsLayer { renderEffect = effect },
++        ) {
++            val at = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
++            actions.indices.forEach { i -> Box(at.offset { lift(i) }.size(Size - 6.dp).clip(CircleShape).background(accent)) }
++            Box(at.size(Size).clip(CircleShape).background(accent))
++        }
++        val base = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = bottom)
++        actions.forEachIndexed { i, action ->
++            if (progress > 0.05f) {
++                val run = {
++                    expanded = false
++                    action.onClick()
++                }
++                Box(
++                    base.offset { lift(i) }.size(Size).clip(CircleShape).clickable(enabled = expanded, role = Role.Button, onClick = run),
++                    contentAlignment = Alignment.Center,
++                ) {
++                    Icon(action.icon, action.label, tint = onAccent, modifier = Modifier.size(22.dp).graphicsLayer { alpha = progress.coerceIn(0f, 1f) })
++                }
++                Text(
++                    action.label,
++                    style = Ts.chip,
++                    color = Au.colors.text,
++                    modifier =
++                        Modifier
++                            .align(Alignment.BottomEnd)
++                            .padding(end = 20.dp + Size + 12.dp, bottom = bottom + 9.dp)
++                            .offset { lift(i) }
++                            .graphicsLayer { alpha = progress.coerceIn(0f, 1f) }
++                            .clip(CapsuleShape)
++                            .background(Au.colors.surface)
++                            .clickable(enabled = expanded, onClick = run)
++                            .padding(horizontal = 14.dp, vertical = 11.dp),
++                )
++            }
++        }
++        Box(
++            base.size(Size).clip(CircleShape).clickable(role = Role.Button) { expanded = !expanded },
++            contentAlignment = Alignment.Center,
++        ) {
++            Icon(AuIcons.Add, stringResource(if (expanded) R.string.wk_menu_close else R.string.wk_menu), tint = onAccent, modifier = Modifier.size(28.dp).rotate(135f * progress))
++        }
++    }
++}
++
++/** Blur, then a steep alpha threshold: circles that come close join with a neck between them. */
++private fun gooEffect(radius: Float): RenderEffect? {
++    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
++    val blur = android.graphics.RenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.DECAL)
++    val threshold =
++        android.graphics.ColorMatrix(
++            floatArrayOf(
++                1f, 0f, 0f, 0f, 0f,
++                0f, 1f, 0f, 0f, 0f,
++                0f, 0f, 1f, 0f, 0f,
++                0f, 0f, 0f, 24f, -2800f,
++            ),
++        )
++    return android.graphics.RenderEffect
++        .createColorFilterEffect(android.graphics.ColorMatrixColorFilter(threshold), blur)
++        .asComposeRenderEffect()
++}
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktData.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktData.kt
+new file mode 100644
+index 0000000..0ea2acb
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktData.kt
+@@ -0,0 +1,117 @@
++package com.auvalys.music.feature.wotaku
++
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import java.net.HttpURLConnection
++import java.net.URL
++import java.time.Instant
++import kotlin.coroutines.cancellation.CancellationException
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
++import org.json.JSONArray
++import org.json.JSONObject
++
++/* Live, theatre and member data. It comes from WOTAKU's own server, which holds the JKT48Connect key. */
++
++private const val SERVER = "https://wotaku-api.vercel.app/api/"
++
++data class JktLive(val name: String, val image: String?, val platform: String, val startedAt: Instant?, val stream: String?)
++
++data class JktShow(
++    val id: String,
++    val title: String,
++    val start: Instant,
++    val end: Instant?,
++    val banner: String?,
++    val memberCount: Int,
++    val members: List<String>,
++)
++
++data class JktMember(val name: String, val nicknames: List<String>, val image: String?)
++
++/** One list from the server. It keeps the last good answer, so a failed refresh does not empty the screen. */
++class Feed<T>(private val path: String, private val freshMs: Long, private val parse: (JSONObject) -> List<T>) {
++    var items by mutableStateOf<List<T>?>(null)
++        private set
++    var failed by mutableStateOf(false)
++        private set
++    private var loading = false
++    private var loadedAt = 0L
++
++    suspend fun load(force: Boolean = false) {
++        if (loading) return
++        if (!force && items != null && System.currentTimeMillis() - loadedAt < freshMs) return
++        loading = true
++        failed = false
++        try {
++            items = withContext(Dispatchers.IO) { parse(get(path)) }
++            loadedAt = System.currentTimeMillis()
++        } catch (e: CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            failed = true
++        } finally {
++            loading = false
++        }
++    }
++
++    private fun get(path: String): JSONObject {
++        val connection = URL(SERVER + path).openConnection() as HttpURLConnection
++        connection.connectTimeout = 10_000
++        connection.readTimeout = 15_000
++        try {
++            check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
++            return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
++        } finally {
++            connection.disconnect()
++        }
++    }
++}
++
++object JktData {
++    val live = Feed("live", 60_000L) { parseLive(it.getJSONArray("data")) }
++    val shows = Feed("theater", 15 * 60_000L) { parseShows(it.getJSONObject("data").getJSONArray("theater")) }
++    val members = Feed("member", 60 * 60_000L) { parseMembers(it.getJSONArray("data")) }
++
++    /** Shows that have not ended yet, the nearest first. */
++    fun upcoming(all: List<JktShow>, now: Instant = Instant.now()): List<JktShow> =
++        all.filter { (it.end ?: it.start.plusSeconds(3 * 3600)).isAfter(now) }.sortedBy { it.start }
++
++    private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
++
++    private fun JSONObject.text(key: String): String? =
++        if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
++
++    private fun time(value: String?): Instant? = value?.let { runCatching { Instant.parse(it) }.getOrNull() }
++
++    private fun parseLive(list: JSONArray): List<JktLive> = list.objects().mapNotNull { o ->
++        val name = o.text("name") ?: return@mapNotNull null
++        val stream = o.optJSONArray("streaming_url_list")?.objects()?.firstNotNullOfOrNull { it.text("url") }
++        JktLive(name, o.text("img_alt") ?: o.text("img"), o.text("type").orEmpty(), time(o.text("started_at")), stream)
++    }
++
++    private fun parseShows(list: JSONArray): List<JktShow> = list.objects().mapNotNull { o ->
++        val title = o.text("title") ?: return@mapNotNull null
++        val start = time(o.text("start_date") ?: o.text("date")) ?: return@mapNotNull null
++        val design = o.optJSONObject("schedule_designs")?.optJSONObject("jkt48connect")?.optJSONObject("banner")
++        val members = o.optJSONArray("members")?.objects()?.mapNotNull { it.text("name") }.orEmpty()
++        JktShow(
++            id = o.text("id") ?: title + start,
++            title = title,
++            start = start,
++            end = time(o.text("end_date")),
++            banner = design?.takeIf { it.text("status") == "ready" }?.text("url"),
++            memberCount = o.optInt("member_count", members.size),
++            members = members,
++        )
++    }
++
++    private fun parseMembers(list: JSONArray): List<JktMember> = list.objects()
++        .mapNotNull { o ->
++            val name = o.text("name") ?: return@mapNotNull null
++            val nicknames = o.optJSONArray("nicknames")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
++            JktMember(name, nicknames.filter { it.isNotBlank() }, o.text("img") ?: o.text("img_alt"))
++        }
++        .sortedBy { it.name }
++}
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktOnly.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktOnly.kt
+new file mode 100644
+index 0000000..b183abb
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktOnly.kt
+@@ -0,0 +1,50 @@
++package com.auvalys.music.feature.wotaku
++
++import com.auvalys.engine.model.Album
++import com.auvalys.engine.model.Artist
++import com.auvalys.engine.model.HomePage
++import com.auvalys.engine.model.MusicItem
++import com.auvalys.engine.model.Playlist
++import com.auvalys.engine.model.SearchFilter
++import com.auvalys.engine.model.Shelf
++import com.auvalys.engine.model.Track
++
++/** WOTAKU plays JKT48 only: what the catalogue shows and what radio or autoplay may add. */
++object JktOnly {
++    private const val NAME = "JKT48"
++
++    private fun has(text: String?) = text?.contains(NAME, ignoreCase = true) == true
++
++    fun keep(item: MusicItem): Boolean = when (item) {
++        is Track -> !item.isEpisode && item.artists.any { has(it.name) }
++        is Album -> item.artists.any { has(it.name) }
++        is Artist -> has(item.title)
++        is Playlist -> !item.isPodcast && has(item.author?.name)
++    }
++
++    /** The words sent to search, so the answers are about JKT48 in the first place. */
++    fun query(q: String): String = if (has(q)) q else "$NAME $q"
++
++    /** The Songs tab: JKT48 songs, albums and videos instead of YouTube's home feed. */
++    suspend fun home(search: suspend (String, SearchFilter) -> List<MusicItem>): HomePage {
++        val parts = listOf(
++            "Lagu JKT48" to SearchFilter.SONGS,
++            "Album JKT48" to SearchFilter.ALBUMS,
++            "Video JKT48" to SearchFilter.VIDEOS,
++        )
++        var failure: Throwable? = null
++        val shelves = parts.mapNotNull { (title, filter) ->
++            val items = try {
++                search(NAME, filter).filter(::keep)
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                failure = e
++                emptyList()
++            }
++            if (items.isEmpty()) null else Shelf(title, items)
++        }
++        failure?.let { if (shelves.isEmpty()) throw it }
++        return HomePage(shelves, emptyList(), null)
++    }
++}
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveActivity.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveActivity.kt
+new file mode 100644
+index 0000000..e55af9b
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveActivity.kt
+@@ -0,0 +1,64 @@
++package com.auvalys.music.feature.wotaku
++
++import android.content.Context
++import android.content.Intent
++import android.os.Bundle
++import android.view.WindowManager
++import android.widget.Toast
++import androidx.activity.ComponentActivity
++import androidx.media3.common.AudioAttributes
++import androidx.media3.common.MediaItem
++import androidx.media3.common.PlaybackException
++import androidx.media3.common.Player
++import androidx.media3.exoplayer.ExoPlayer
++import androidx.media3.ui.PlayerView
++import com.auvalys.music.R
++
++/** Plays one member's live stream. Taking audio focus pauses the music while it is open. */
++class LiveActivity : ComponentActivity() {
++    private var player: ExoPlayer? = null
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        val url = intent.getStringExtra(URL)
++        if (url == null) {
++            finish()
++            return
++        }
++        title = intent.getStringExtra(NAME)
++        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
++        val exo = ExoPlayer.Builder(this).setAudioAttributes(AudioAttributes.DEFAULT, true).build()
++        exo.addListener(
++            object : Player.Listener {
++                override fun onPlayerError(error: PlaybackException) {
++                    Toast.makeText(this@LiveActivity, R.string.wk_live_error, Toast.LENGTH_LONG).show()
++                }
++            },
++        )
++        exo.setMediaItem(MediaItem.fromUri(url))
++        exo.prepare()
++        exo.playWhenReady = true
++        player = exo
++        setContentView(PlayerView(this).apply { this.player = exo })
++    }
++
++    override fun onStop() {
++        super.onStop()
++        player?.pause()
++    }
++
++    override fun onDestroy() {
++        player?.release()
++        player = null
++        super.onDestroy()
++    }
++
++    companion object {
++        private const val URL = "url"
++        private const val NAME = "name"
++
++        fun open(context: Context, url: String, name: String) {
++            context.startActivity(Intent(context, LiveActivity::class.java).putExtra(URL, url).putExtra(NAME, name))
++        }
++    }
++}
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
+new file mode 100644
+index 0000000..6f1888e
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
+@@ -0,0 +1,478 @@
++package com.auvalys.music.feature.wotaku
++
++import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.text.BasicTextField
++import androidx.compose.material3.AlertDialog
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.ui.graphics.SolidColor
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.platform.LocalContext
++import coil3.compose.AsyncImage
++import java.time.Duration
++import java.time.Instant
++import java.time.ZoneId
++import java.time.format.DateTimeFormatter
++import java.util.Locale
++import kotlinx.coroutines.launch
++import com.auvalys.music.ui.screens.common.openIfExists
++import com.auvalys.music.ui.screens.common.YtScreens
++import com.auvalys.music.ui.nav.Route
++import com.auvalys.music.ui.components.BarAction
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.graphics.PathEffect
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.draw.drawBehind
 +import androidx.compose.foundation.Image
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.clickable
@@ -2106,7 +2597,7 @@ index 0000000..7db49f5
 +import com.auvalys.music.ui.theme.CapsuleShape
 +
 +/*
-+ * The JKT48 tabs. No data source is connected yet, so every page shows an empty state and nothing is made up.
++ * The JKT48 tabs. What they show comes from JktData; a page with nothing to show says so, and nothing is made up.
 + */
 +
 +/** Which part of the Live tab is open; kept here so Beranda can open a chosen part. */
@@ -2122,69 +2613,259 @@ index 0000000..7db49f5
 +        LiveSection.index = section
 +        nav.select(Navigator.TAB_LIVE)
 +    }
-+    Page(scope, Navigator.TAB_HOME) {
-+        item(key = "brand") {
-+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-+                Image(painterResource(R.drawable.wotaku_mark), null, Modifier.size(36.dp))
-+                Text("WOTAKU", style = Ts.pageTitle, color = Au.colors.text, modifier = Modifier.padding(start = 8.dp))
++    val shows = JktData.shows.items
++    val next = shows?.let { JktData.upcoming(it).firstOrNull() }
++    LaunchedEffect(Unit) { JktData.shows.load() }
++    Box(Modifier.fillMaxSize()) {
++        Page(scope, Navigator.TAB_HOME, extraBottom = 72.dp) {
++            item(key = "brand") {
++                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
++                    Image(painterResource(R.drawable.wotaku_mark), null, Modifier.size(36.dp))
++                    Text("WOTAKU", style = Ts.pageTitle, color = Au.colors.text, modifier = Modifier.padding(start = 8.dp).weight(1f))
++                    BarAction(AuIcons.Settings, stringResource(R.string.settings), tint = Au.colors.text) { scope.open(Route.Settings()) }
++                }
 +            }
-+        }
-+        item(key = "ticket") { NextShowTicket { openLive(1) } }
-+        item(key = "quick") {
-+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-+                QuickTile(TabIcons.of(Navigator.TAB_LIVE, false), stringResource(R.string.tab_live), Modifier.weight(1f)) { openLive(0) }
-+                QuickTile(TabIcons.of(Navigator.TAB_SONGS, false), stringResource(R.string.tab_songs), Modifier.weight(1f)) { nav.select(Navigator.TAB_SONGS) }
-+                QuickTile(TabIcons.of(Navigator.TAB_MEMBER, false), stringResource(R.string.tab_member), Modifier.weight(1f)) { nav.select(Navigator.TAB_MEMBER) }
++            item(key = "search") { SearchField { nav.open(Route.Search) } }
++            item(key = "ticket") { NextShowTicket(next, loaded = shows != null, failed = JktData.shows.failed) { openLive(1) } }
++            item(key = "quick") {
++                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                    QuickTile(TabIcons.of(Navigator.TAB_LIVE, false), stringResource(R.string.tab_live), Modifier.weight(1f)) { openLive(0) }
++                    QuickTile(TabIcons.calendar, stringResource(R.string.wk_schedule), Modifier.weight(1f)) { openLive(1) }
++                    QuickTile(TabIcons.clock, stringResource(R.string.wk_replay), Modifier.weight(1f)) { openLive(2) }
++                    QuickTile(TabIcons.of(Navigator.TAB_SONGS, false), stringResource(R.string.tab_songs), Modifier.weight(1f)) { nav.select(Navigator.TAB_SONGS) }
++                    QuickTile(TabIcons.of(Navigator.TAB_MEMBER, false), stringResource(R.string.tab_member), Modifier.weight(1f)) { nav.select(Navigator.TAB_MEMBER) }
++                }
 +            }
++            item(key = "news_title") { SectionTitle(stringResource(R.string.wk_news)) }
++            item(key = "news") { Empty(stringResource(R.string.wk_news_empty)) }
 +        }
-+        item(key = "news_title") { SectionTitle(stringResource(R.string.wk_news)) }
-+        item(key = "news") { Empty(stringResource(R.string.wk_news_empty)) }
++        // only actions that work today; the poster and member search join when they exist
++        GooeyMenu(
++            listOf(
++                MenuAction(AuIcons.Search, stringResource(R.string.wk_search_songs)) { nav.open(Route.Search) },
++                MenuAction(AuIcons.Mic, stringResource(R.string.wk_menu_recognize)) { scope.openIfExists(YtScreens.RECOGNITION) },
++                MenuAction(AuIcons.Settings, stringResource(R.string.settings)) { scope.open(Route.Settings()) },
++            ),
++            bottom = scope.bottomPadding.calculateBottomPadding() + 16.dp,
++        )
++    }
++}
++
++/** Looks like a field; opens the song search. */
++@Composable
++private fun SearchField(onClick: () -> Unit) {
++    Row(
++        Modifier
++            .fillMaxWidth()
++            .padding(top = 8.dp, bottom = 12.dp)
++            .height(48.dp)
++            .clip(RoundedCornerShape(16.dp))
++            .background(Au.colors.surfaceHigh)
++            .clickable(role = Role.Button, onClick = onClick)
++            .padding(horizontal = 14.dp),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        Icon(AuIcons.Search, null, tint = Au.colors.muted, modifier = Modifier.size(20.dp))
++        Text(stringResource(R.string.wk_search_songs), style = Ts.secondary, color = Au.colors.muted, modifier = Modifier.padding(start = 10.dp))
 +    }
 +}
 +
 +@Composable
 +fun LivePage(scope: ScreenScope) {
++    val context = LocalContext.current
++    val run = rememberCoroutineScope()
++    val section = LiveSection.index
++    val lives = JktData.live.items
++    val shows = JktData.shows.items
++    LaunchedEffect(section) {
++        if (section == 0) JktData.live.load()
++        if (section == 1) JktData.shows.load()
++    }
 +    Page(scope, Navigator.TAB_LIVE) {
 +        item(key = "title") { PageTitle(stringResource(R.string.tab_live)) }
 +        item(key = "sections") {
 +            Segments(
 +                listOf(stringResource(R.string.tab_member), stringResource(R.string.wk_theatre), stringResource(R.string.wk_replay)),
-+                LiveSection.index,
++                section,
 +            ) { LiveSection.index = it }
 +        }
-+        item(key = "empty") {
-+            Empty(
-+                stringResource(
-+                    when (LiveSection.index) {
-+                        0 -> R.string.wk_live_empty
-+                        1 -> R.string.wk_theatre_empty
-+                        else -> R.string.wk_replay_empty
-+                    },
-+                ),
-+            )
++        when (section) {
++            0 -> when {
++                lives == null -> item(key = "wait") { Waiting(JktData.live.failed) { run.launch { JktData.live.load(true) } } }
++                lives.isEmpty() -> item(key = "none") { Empty(stringResource(R.string.wk_live_none)) }
++                else -> items(lives.size) { i ->
++                    val live = lives[i]
++                    LiveCard(live) { live.stream?.let { LiveActivity.open(context, it, live.name) } }
++                }
++            }
++            1 -> {
++                val coming = shows?.let { JktData.upcoming(it) }
++                when {
++                    coming == null -> item(key = "wait") { Waiting(JktData.shows.failed) { run.launch { JktData.shows.load(true) } } }
++                    coming.isEmpty() -> item(key = "none") { Empty(stringResource(R.string.wk_theatre_none)) }
++                    else -> items(coming.size) { i -> ShowCard(coming[i]) }
++                }
++            }
++            else -> item(key = "empty") { Empty(stringResource(R.string.wk_replay_empty)) }
++        }
++        if (section < 2 && (if (section == 0) lives else shows) != null) {
++            item(key = "refresh") {
++                Retry { run.launch { if (section == 0) JktData.live.load(true) else JktData.shows.load(true) } }
++            }
 +        }
 +    }
 +}
 +
 +@Composable
 +fun MemberPage(scope: ScreenScope) {
++    val run = rememberCoroutineScope()
++    val members = JktData.members.items
++    var query by rememberSaveable { mutableStateOf("") }
++    var opened by remember { mutableStateOf<JktMember?>(null) }
++    LaunchedEffect(Unit) { JktData.members.load() }
++    val found = members?.filter { m ->
++        m.name.contains(query.trim(), ignoreCase = true) || m.nicknames.any { it.contains(query.trim(), ignoreCase = true) }
++    }
 +    Page(scope, Navigator.TAB_MEMBER) {
 +        item(key = "title") { PageTitle(stringResource(R.string.tab_member)) }
-+        item(key = "empty") { Empty(stringResource(R.string.wk_member_empty)) }
++        when {
++            found == null -> item(key = "wait") { Waiting(JktData.members.failed) { run.launch { JktData.members.load(true) } } }
++            else -> {
++                item(key = "search") {
++                    BasicTextField(
++                        query,
++                        { query = it },
++                        singleLine = true,
++                        textStyle = Ts.secondary.copy(color = Au.colors.text),
++                        cursorBrush = SolidColor(Au.colors.accent),
++                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
++                        decorationBox = { field ->
++                            Box(
++                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Au.colors.surfaceHigh).padding(14.dp),
++                            ) {
++                                if (query.isEmpty()) Text(stringResource(R.string.wk_search_member), style = Ts.secondary, color = Au.colors.muted)
++                                field()
++                            }
++                        },
++                    )
++                }
++                if (found.isEmpty()) item(key = "none") { Empty(stringResource(R.string.wk_member_none)) }
++                val rows = found.chunked(3)
++                items(rows.size) { r ->
++                    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                        rows[r].forEach { m -> MemberCard(m, Modifier.weight(1f)) { opened = m } }
++                        repeat(3 - rows[r].size) { Spacer(Modifier.weight(1f)) }
++                    }
++                }
++            }
++        }
++    }
++    opened?.let { m ->
++        AlertDialog(
++            onDismissRequest = { opened = null },
++            confirmButton = { TextButton({ opened = null }) { Text(stringResource(R.string.wk_close)) } },
++            title = { Text(m.name) },
++            text = {
++                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
++                    AsyncImage(m.image, m.name, Modifier.size(180.dp).clip(CardShape).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
++                    if (m.nicknames.isNotEmpty()) {
++                        Text(m.nicknames.joinToString(", "), style = Ts.secondary, color = Au.colors.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
++                    }
++                }
++            },
++        )
 +    }
 +}
 +
-+/** Search and the library, at the top of the Lagu tab. */
++private val Wib = ZoneId.of("Asia/Jakarta")
++private val DayTime = DateTimeFormatter.ofPattern("EEEE, d MMM, HH.mm 'WIB'", Locale("id", "ID")).withZone(Wib)
++private val Clock = DateTimeFormatter.ofPattern("HH.mm", Locale("id", "ID")).withZone(Wib)
++
 +@Composable
-+fun SongsShortcuts(onSearch: () -> Unit, onLibrary: () -> Unit) {
++private fun LiveCard(live: JktLive, onOpen: () -> Unit) {
++    Row(
++        Modifier.fillMaxWidth().padding(top = 10.dp).clip(CardShape).background(Au.colors.surface).clickable(role = Role.Button, onClick = onOpen).padding(12.dp),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        AsyncImage(live.image, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
++        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
++            Text(live.name, style = Ts.section, color = Au.colors.text, maxLines = 1)
++            val platform = if (live.platform.equals("idn", ignoreCase = true)) "IDN Live" else "SHOWROOM"
++            val since = live.startedAt?.let { " \u00b7 " + stringResource(R.string.wk_started, Clock.format(it)) }.orEmpty()
++            Text(platform + since, style = Ts.secondary, color = Au.colors.muted)
++        }
++        Icon(AuIcons.ChevronRight, null, tint = Au.colors.muted, modifier = Modifier.size(20.dp))
++    }
++}
++
++@Composable
++private fun ShowCard(show: JktShow) {
++    var open by rememberSaveable(show.id) { mutableStateOf(false) }
++    Column(
++        Modifier.fillMaxWidth().padding(top = 12.dp).clip(CardShape).background(Au.colors.surface).clickable(role = Role.Button) { open = !open },
++    ) {
++        show.banner?.let {
++            AsyncImage(it, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
++        }
++        Column(Modifier.padding(16.dp)) {
++            Text(show.title, style = Ts.section, color = Au.colors.text)
++            Text(DayTime.format(show.start), style = Ts.secondary, color = Au.colors.muted)
++            Text(countdown(show), style = Ts.chip, color = Au.colors.accent, modifier = Modifier.padding(top = 6.dp))
++            if (show.memberCount > 0) {
++                Text(stringResource(R.string.wk_lineup, show.memberCount), style = Ts.secondary, color = Au.colors.text, modifier = Modifier.padding(top = 6.dp))
++            }
++            if (open && show.members.isNotEmpty()) {
++                Text(show.members.joinToString(", "), style = Ts.secondary, color = Au.colors.muted, modifier = Modifier.padding(top = 4.dp))
++            }
++        }
++    }
++}
++
++@Composable
++private fun countdown(show: JktShow): String {
++    val left = Duration.between(Instant.now(), show.start)
++    return when {
++        left.isNegative || left.isZero -> stringResource(R.string.wk_on_air)
++        left.toDays() > 0 -> stringResource(R.string.wk_days_left, left.toDays().toInt())
++        left.toHours() > 0 -> stringResource(R.string.wk_hours_left, left.toHours().toInt())
++        else -> stringResource(R.string.wk_soon)
++    }
++}
++
++@Composable
++private fun MemberCard(member: JktMember, modifier: Modifier, onOpen: () -> Unit) {
++    Column(modifier.clip(CardShape).background(Au.colors.surface).clickable(role = Role.Button, onClick = onOpen).padding(8.dp)) {
++        AsyncImage(member.image, null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
++        Text(member.name, style = Ts.navLabel, color = Au.colors.text, maxLines = 2, minLines = 2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
++    }
++}
++
++@Composable
++private fun Waiting(failed: Boolean, onRetry: () -> Unit) {
++    Empty(stringResource(if (failed) R.string.wk_failed else R.string.wk_loading))
++    if (failed) Retry(onRetry)
++}
++
++@Composable
++private fun Retry(onClick: () -> Unit) {
++    Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
++        TextButton(onClick) { Text(stringResource(R.string.wk_retry), color = Au.colors.accent) }
++    }
++}
++
++/** Search, library, recognition and random play, at the top of the Lagu tab. */
++@Composable
++fun SongsShortcuts(onSearch: () -> Unit, onLibrary: () -> Unit, onRecognize: () -> Unit, onShuffle: () -> Unit) {
 +    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 +        QuickTile(AuIcons.tab(1, false), stringResource(R.string.look_tab_search), Modifier.weight(1f), onSearch)
 +        QuickTile(AuIcons.tab(2, false), stringResource(R.string.look_tab_library), Modifier.weight(1f), onLibrary)
++        QuickTile(AuIcons.Mic, stringResource(R.string.wk_recognize), Modifier.weight(1f), onRecognize)
++        QuickTile(AuIcons.Shuffle, stringResource(R.string.wk_shuffle), Modifier.weight(1f), onShuffle)
 +    }
 +}
 +
 +@Composable
-+private fun Page(scope: ScreenScope, tab: Int, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
++private fun Page(scope: ScreenScope, tab: Int, extraBottom: Dp = 0.dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
 +    val list = rememberLazyListState()
 +    OnTabReselected(tab) { list.animateScrollToItem(0) }
 +    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -2192,7 +2873,7 @@ index 0000000..7db49f5
 +        state = list,
 +        modifier = Modifier.fillMaxSize(),
 +        contentPadding =
-+            PaddingValues(start = 20.dp, end = 20.dp, top = top + 8.dp, bottom = scope.bottomPadding.calculateBottomPadding() + 16.dp),
++            PaddingValues(start = 20.dp, end = 20.dp, top = top + 8.dp, bottom = scope.bottomPadding.calculateBottomPadding() + 16.dp + extraBottom),
 +        content = content,
 +    )
 +}
@@ -2207,39 +2888,83 @@ index 0000000..7db49f5
 +    Text(text, style = Ts.section, color = Au.colors.text, modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
 +}
 +
-+/** The ticket card of the next theatre show, with a notch on each side of the tear line. */
++/** The ticket card of the next theatre show, with a notch on each side of the dashed tear line. */
 +@Composable
-+private fun NextShowTicket(onOpen: () -> Unit) {
++private fun NextShowTicket(show: JktShow?, loaded: Boolean, failed: Boolean, onOpen: () -> Unit) {
 +    val page = Au.colors.background
++    Box(Modifier.fillMaxWidth().clip(CardShape)) {
++    show?.banner?.let {
++        AsyncImage(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
++    }
 +    Column(
 +        Modifier
 +            .fillMaxWidth()
-+            .clip(CardShape)
-+            .background(Brush.linearGradient(listOf(Color(0xFF2B1259), Color(0xFF6A2A9E), Color(0xFFD50B62))))
++            .background(
++                Brush.linearGradient(
++                    // a picture shows through a dark veil, so the words stay readable
++                    if (show?.banner != null) listOf(Color(0xF01C0B3D), Color(0xB34A1C7A), Color(0x808A2A8E))
++                    else listOf(Color(0xFF1C0B3D), Color(0xFF4A1C7A), Color(0xFF8A2A8E)),
++                ),
++            )
++            .drawBehind {
++                // two soft stage lights, until the show brings its own picture
++                drawRect(Brush.radialGradient(listOf(Color(0x66FF8FC4), Color.Transparent), center = Offset(size.width * 0.82f, 0f), radius = size.width * 0.55f))
++                drawRect(Brush.radialGradient(listOf(Color(0x558C6CFF), Color.Transparent), center = Offset(size.width * 0.45f, 0f), radius = size.width * 0.45f))
++            }
 +            .clickable(role = Role.Button, onClick = onOpen)
 +            .padding(vertical = 16.dp),
 +    ) {
-+        Column(Modifier.padding(horizontal = 18.dp)) {
-+            Text(stringResource(R.string.wk_next_show), style = Ts.secondary, color = Color.White.copy(alpha = 0.82f))
-+            Text(stringResource(R.string.wk_next_show_empty), style = Ts.pageTitle, color = Color.White, modifier = Modifier.padding(top = 4.dp))
++        Text(
++            stringResource(R.string.wk_badge_theatre),
++            style = Ts.navLabel,
++            color = Color.White,
++            modifier = Modifier.padding(horizontal = 18.dp).clip(CapsuleShape).background(Color(0xFFD50B62)).padding(horizontal = 12.dp, vertical = 5.dp),
++        )
++        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 30.dp)) {
++            Text(if (show == null) stringResource(R.string.wk_next_show) else DayTime.format(show.start), style = Ts.secondary, color = Color.White.copy(alpha = 0.86f))
++            val headline = show?.title ?: stringResource(
++                if (loaded) R.string.wk_theatre_none else if (failed) R.string.wk_failed else R.string.wk_loading,
++            )
++            Text(headline, style = Ts.pageTitle, color = Color.White, modifier = Modifier.padding(top = 2.dp))
++            if (show != null) Text(countdown(show), style = Ts.chip, color = Color.White, modifier = Modifier.padding(top = 4.dp))
 +        }
 +        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-+            Box(Modifier.size(width = 9.dp, height = 18.dp).clip(RoundedCornerShape(topEnd = 9.dp, bottomEnd = 9.dp)).background(page))
-+            Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(1.dp).background(Color.White.copy(alpha = 0.35f)))
-+            Box(Modifier.size(width = 9.dp, height = 18.dp).clip(RoundedCornerShape(topStart = 9.dp, bottomStart = 9.dp)).background(page))
++            Box(Modifier.size(width = 10.dp, height = 20.dp).clip(RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp)).background(page))
++            Box(
++                Modifier.weight(1f).padding(horizontal = 8.dp).height(1.dp).drawBehind {
++                    drawLine(
++                        Color.White.copy(alpha = 0.45f),
++                        Offset(0f, size.height / 2),
++                        Offset(size.width, size.height / 2),
++                        strokeWidth = size.height,
++                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
++                    )
++                },
++            )
++            Box(Modifier.size(width = 10.dp, height = 20.dp).clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp)).background(page))
 +        }
-+        Text(stringResource(R.string.wk_see_theatre), style = Ts.chip, color = Color.White, modifier = Modifier.padding(horizontal = 18.dp))
++        Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
++            Text(stringResource(R.string.wk_see_theatre), style = Ts.chip, color = Color(0xFFFF9CC6))
++            Icon(AuIcons.ChevronRight, null, tint = Color(0xFFFF9CC6), modifier = Modifier.size(18.dp))
++        }
++    }
 +    }
 +}
++
 +
 +@Composable
 +private fun QuickTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
 +    Column(
-+        modifier.clip(CardShape).background(Au.colors.surface).clickable(role = Role.Button, onClick = onClick).padding(vertical = 14.dp),
++        modifier
++            .height(86.dp)
++            .clip(RoundedCornerShape(18.dp))
++            .background(Au.colors.surface)
++            .clickable(role = Role.Button, onClick = onClick)
++            .padding(horizontal = 2.dp, vertical = 14.dp),
 +        horizontalAlignment = Alignment.CenterHorizontally,
 +    ) {
 +        Icon(icon, null, tint = Au.colors.accent, modifier = Modifier.size(24.dp))
-+        Text(label, style = Ts.navLabel, color = Au.colors.text, modifier = Modifier.padding(top = 6.dp))
++        Text(label, style = Ts.navLabel, color = Au.colors.text, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 6.dp))
 +    }
 +}
 +
@@ -2287,6 +3012,41 @@ index 47de823..f29155b 100644
 -    const val ASPECT = 402f / 373f
 +    const val ASPECT = 632f / 414f
  }
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/you/YouTab.kt b/app/src/main/kotlin/com/auvalys/music/feature/you/YouTab.kt
+index 12ac77e..c9eca15 100644
+--- a/app/src/main/kotlin/com/auvalys/music/feature/you/YouTab.kt
++++ b/app/src/main/kotlin/com/auvalys/music/feature/you/YouTab.kt
+@@ -58,10 +58,6 @@ internal fun YouTab(scope: ScreenScope) {
+                 Card(top = 16) {
+                     GroupRow(stringResource(R.string.you_history), icon = AuIcons.History) { scope.open(Route.Feature(YtScreens.HISTORY)) }
+                     GroupRow(stringResource(R.string.you_stats_recap), icon = AuIcons.Chart) { scope.open(Route.Feature(YtScreens.STATS)) }
+-                    // Titik Temu (FEATURES 40), next to Statistik dan recap
+-                    com.auvalys.music.feature.temu.TemuYouRow(scope)
+-                    // Dengar Bersama (FEATURES 41), next to Titik Temu
+-                    com.auvalys.music.feature.live.LiveYouRow(scope)
+                 }
+             }
+             val recognize = YtScreens.exists(YtScreens.RECOGNITION)
+diff --git a/app/src/main/kotlin/com/auvalys/music/playback/QueueController.kt b/app/src/main/kotlin/com/auvalys/music/playback/QueueController.kt
+index d680f28..e96accf 100644
+--- a/app/src/main/kotlin/com/auvalys/music/playback/QueueController.kt
++++ b/app/src/main/kotlin/com/auvalys/music/playback/QueueController.kt
+@@ -1,5 +1,6 @@
+ package com.auvalys.music.playback
+ 
++import com.auvalys.music.feature.wotaku.JktOnly
+ import android.content.Context
+ import android.os.Bundle
+ import androidx.annotation.OptIn
+@@ -551,7 +552,7 @@ internal class QueueController(
+     private fun contentFilter(tracks: List<Track>): List<Track> {
+         val noExplicit = prefs.now(PlaybackPrefs.HideExplicit)
+         val noVideo = prefs.now(PlaybackPrefs.HideVideoSongs)
+-        return tracks.filter { (!noExplicit || !it.explicit) && (!noVideo || !it.isVideo) }
++        return tracks.filter { JktOnly.keep(it) && (!noExplicit || !it.explicit) && (!noVideo || !it.isVideo) }
+     }
+ 
+     /**
 diff --git a/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt b/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt
 index 68478b1..3be64b6 100644
 --- a/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt
@@ -3149,10 +3909,10 @@ index 65e0a7e..1607675 100644
          val singleScreens: MutableSet<String> = java.util.concurrent.CopyOnWriteArraySet()
 diff --git a/app/src/main/kotlin/com/auvalys/music/ui/nav/TabIcons.kt b/app/src/main/kotlin/com/auvalys/music/ui/nav/TabIcons.kt
 new file mode 100644
-index 0000000..4c4ee49
+index 0000000..f4b0d15
 --- /dev/null
 +++ b/app/src/main/kotlin/com/auvalys/music/ui/nav/TabIcons.kt
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,57 @@
 +package com.auvalys.music.ui.nav
 +
 +import androidx.compose.ui.graphics.Color
@@ -3187,6 +3947,14 @@ index 0000000..4c4ee49
 +    private val members by lazy { icon("Members", stroked = listOf(FRONT_HEAD, FRONT_BODY, BACK), filled = emptyList(), width = 1.6f) }
 +    private val membersSelected by lazy { icon("MembersSelected", stroked = listOf(BACK), filled = listOf(FRONT_HEAD, FRONT_BODY), width = 2.1f) }
 +
++    /** Beranda's shortcuts to the theatre schedule and the replays. */
++    val calendar by lazy {
++        icon("Calendar", stroked = listOf("M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5Z", "M3.5 10h17M8 3v4M16 3v4"), filled = emptyList(), width = 1.6f)
++    }
++    val clock by lazy {
++        icon("Clock", stroked = listOf("M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17Z", "M12 7.5V12l3 2"), filled = emptyList(), width = 1.6f)
++    }
++
 +    private fun icon(name: String, stroked: List<String>, filled: List<String>, width: Float): ImageVector {
 +        val builder = ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
 +        for (data in filled) builder.addPath(PathParser().parsePathString(data).toNodes(), fill = SolidColor(Color.Black))
@@ -3217,11 +3985,76 @@ index 5b3cd33..ba3ceb4 100644
      }
  
      val inResults = model.submitted != null || standalone
+diff --git a/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeData.kt b/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeData.kt
+index 2c6e494..e68ccdb 100644
+--- a/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeData.kt
++++ b/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeData.kt
+@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableLongStateOf
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.setValue
+ import com.auvalys.music.AppGraph
++import com.auvalys.music.feature.wotaku.JktOnly
+ import com.auvalys.music.core.db.PinEntity
+ import com.auvalys.music.feature.account.AccountSync
+ import com.auvalys.music.feature.account.Connectivity
+@@ -165,9 +166,8 @@ object HomeData {
+         loadJob =
+             graph.scope.launch {
+                 val yt = graph.youtube
+-                val signedIn = yt.signedIn
+-                val homeD = async { attemptResult { yt.home() } }
+-                val mixesD = async { if (signedIn) attempt { HomeCompute.accountPlaylists(yt) } ?: emptyList() else emptyList<Playlist>() }
++                val homeD = async { attemptResult { JktOnly.home { q, f -> yt.search(q, f, false).shelves.flatMap { it.items } } } }
++                val mixesD = async { emptyList<Playlist>() }
+                 val local = attempt { HomeCompute.phase1(graph) } ?: HomeCompute.LocalPicks.EMPTY
+                 val home = withTimeoutOrNull(PHASE1_WAIT_MS) { homeD.await() }
+                 val mixes = withTimeoutOrNull(1_000) { mixesD.await() }
+@@ -191,7 +191,6 @@ object HomeData {
+                     val late = mixesD.await()
+                     onMain(g) { content = content.copy(mixes = late) }
+                 }
+-                phase2(graph, g)
+             }
+     }
+ 
 diff --git a/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeRoot.kt b/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeRoot.kt
-index 002d68f..3278b0d 100644
+index 002d68f..6ffcfdd 100644
 --- a/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeRoot.kt
 +++ b/app/src/main/kotlin/com/auvalys/music/ui/screens/home/HomeRoot.kt
-@@ -157,7 +157,7 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
+@@ -1,13 +1,14 @@
+ package com.auvalys.music.ui.screens.home
+ 
++import androidx.compose.foundation.layout.statusBars
++import androidx.compose.foundation.layout.asPaddingValues
++import androidx.compose.foundation.layout.WindowInsets
+ import androidx.activity.compose.BackHandler
+ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+ import androidx.compose.material3.ripple
+ import androidx.compose.ui.platform.LocalDensity
+ import com.auvalys.music.graph
+-import com.auvalys.music.ui.components.FloatingButton
+-import com.auvalys.music.ui.components.FloatingStack
+ import com.auvalys.music.ui.components.LargeTitleRow
+ import com.auvalys.music.ui.components.ProvideRowContext
+ import com.auvalys.music.ui.components.ShimmerBlock
+@@ -24,7 +25,6 @@ import com.auvalys.music.ui.components.TabTopBar
+ import com.auvalys.music.ui.components.Ts
+ import com.auvalys.music.ui.components.largeTitleCollapse
+ import com.auvalys.music.ui.components.placeholderColor
+-import com.auvalys.music.ui.components.rememberShowOnScrollUp
+ import com.auvalys.music.ui.components.rememberTopFrost
+ import com.auvalys.music.ui.components.scrolledPx
+ import com.auvalys.music.ui.components.specClick
+@@ -139,7 +139,6 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
+     val list = rememberLazyListState()
+     val nearEnd by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= list.layoutInfo.totalItemsCount - 3 } == true } }
+     LaunchedEffect(nearEnd, sections.size) { if (nearEnd && HomeData.phase1Done) HomeData.loadMore(graph) }
+-    val fabsVisible = rememberShowOnScrollUp(list)
+     var peek by remember { mutableStateOf<Pair<Track, Rect>?>(null) }
+     val cardActions =
+         remember(screen, actions) {
+@@ -157,13 +156,14 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
      val restPx = with(density) { 6.dp.toPx() }
      val ui = rememberCoroutineScope()
      // re-tapping Beranda scrolls to the top; back with a chip selected clears the chip (spec 2.1)
@@ -3230,15 +4063,96 @@ index 002d68f..3278b0d 100644
      BackHandler(enabled = chip != null) { HomeData.selectChip(graph, null) }
      val collapse: () -> Float = {
          if (chip != null || list.firstVisibleItemIndex > 0) 1f else largeTitleCollapse(list.firstVisibleItemScrollOffset - restPx, rowPx)
-@@ -191,6 +191,8 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
+     }
+     val frost = rememberTopFrost()
+-    val top = topRoom()
++    // the greeting sits right under the status bar; with a mood chip picked the bar shows a title, so it keeps its room
++    val top = if (chip == null) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp else topRoom()
+     // the catalog's grid follows the page's own width (narrower than the screen next to the side rail)
+     var pageWidth by remember { mutableIntStateOf(0) }
+     val screenWidth = LocalConfiguration.current.screenWidthDp
+@@ -191,6 +191,13 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
                          item(key = "greeting") {
                              Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                  LargeTitleRow(stringResource(greeting()), collapse)
 +                                // search and the library have no tab of their own: they open from here
-+                                com.auvalys.music.feature.wotaku.SongsShortcuts({ open(Route.Search) }, { open(Route.Library) })
++                                com.auvalys.music.feature.wotaku.SongsShortcuts(
++                                    onSearch = { open(Route.Search) },
++                                    onLibrary = { open(Route.Library) },
++                                    onRecognize = { screen.openIfExists(YtScreens.RECOGNITION) },
++                                    onShuffle = { playLucky(screen, sections) },
++                                )
                                  if (playAgain.isNotEmpty()) PlayAgain(playAgain, screen)
                              }
                          }
+@@ -218,12 +225,7 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
+                 }
+                 }
+             }
+-            TabTopBar(stringResource(R.string.tab_home), collapse = collapse, scrolled = { scrolledPx(list) }, frost = frost)
+-            // two small glass buttons, recognition over random play (spec 2.9)
+-            FloatingStack(visible = { sections.isNotEmpty() && fabsVisible.value }, bottomPadding = bottomPadding.calculateBottomPadding()) {
+-                FloatingButton(AuIcons.Mic, stringResource(R.string.home_recognize), main = false) { screen.openIfExists(YtScreens.RECOGNITION) }
+-                FloatingButton(AuIcons.Shuffle, stringResource(R.string.home_shuffle), main = false) { playLucky(screen, sections) }
+-            }
++            TabTopBar(stringResource(R.string.tab_songs), collapse = collapse, scrolled = { scrolledPx(list) }, frost = frost)
+             peek?.let { (t, r) -> PeekMenu(screen, t, r, onCardTap = { cardActions.onPlay(t, listOf(t)) }, onDismiss = { peek = null }) }
+         }
+     }
+diff --git a/app/src/main/kotlin/com/auvalys/music/ui/screens/search/SearchModel.kt b/app/src/main/kotlin/com/auvalys/music/ui/screens/search/SearchModel.kt
+index d727c04..54dedd2 100644
+--- a/app/src/main/kotlin/com/auvalys/music/ui/screens/search/SearchModel.kt
++++ b/app/src/main/kotlin/com/auvalys/music/ui/screens/search/SearchModel.kt
+@@ -13,6 +13,7 @@ import com.auvalys.music.core.settings.Pref
+ import com.auvalys.music.feature.account.Connectivity
+ import com.auvalys.music.feature.explore.ContentFilter
+ import com.auvalys.music.feature.explore.ContentPrefs
++import com.auvalys.music.feature.wotaku.JktOnly
+ import com.auvalys.music.feature.you.YouPrefs
+ import com.auvalys.music.ui.screens.start.LinkTarget
+ import com.auvalys.music.ui.screens.start.YtLinks
+@@ -141,7 +142,7 @@ class SearchModel(private val scope: CoroutineScope, private val graph: AppGraph
+                 val shown = starts.map { it.lowercase() }.toSet()
+                 val filter = ContentFilter.now(prefs)
+                 val hideVideos = prefs.now(ContentPrefs.HideSearchVideos)
+-                val items = answer.items.filter { filter.keep(it) && !(hideVideos && looksLikeVideo(it)) }.distinctBy { keyOf(it) }
++                val items = answer.items.filter { filter.keep(it) && JktOnly.keep(it) && !(hideVideos && looksLikeVideo(it)) }.distinctBy { keyOf(it) }
+                 suggest = Suggest(starts, answer.queries.filter { it.lowercase() !in shown }, items)
+             }
+     }
+@@ -221,7 +222,7 @@ class SearchModel(private val scope: CoroutineScope, private val graph: AppGraph
+                                 ResultsView.Flat(all.sections.firstOrNull { it.first == ResultKind.EPISODES }?.second.orEmpty(), null)
+                             }
+                         } else {
+-                            val page = yt.search(q, c.filter!!, withLogin)
++                            val page = yt.search(JktOnly.query(q), c.filter!!, withLogin)
+                             val shelf = page.shelves.firstOrNull()
+                             ResultsView.Flat(cleanFlat(shelf?.items.orEmpty(), c, filter, hideVideos), shelf?.continuation)
+                         }
+@@ -258,11 +259,11 @@ class SearchModel(private val scope: CoroutineScope, private val graph: AppGraph
+     }
+ 
+     private fun cleanFlat(items: List<MusicItem>, c: ResultChip, filter: ContentFilter, hideVideos: Boolean): List<MusicItem> =
+-        items.filter { filter.keep(it) && (c == ResultChip.VIDEOS || !(hideVideos && c == ResultChip.SONGS && looksLikeVideo(it))) }.distinctBy(::keyOf)
++        items.filter { filter.keep(it) && JktOnly.keep(it) && (c == ResultChip.VIDEOS || !(hideVideos && c == ResultChip.SONGS && looksLikeVideo(it))) }.distinctBy(::keyOf)
+ 
+     private suspend fun buildAll(q: String, filter: ContentFilter, hideVideos: Boolean, withLogin: Boolean): AllResults {
+-        val page = yt.search(q, SearchFilter.ALL, withLogin)
+-        val everything = page.shelves.flatMap { it.items }.filter(filter::keep).distinctBy(::keyOf)
++        val page = yt.search(JktOnly.query(q), SearchFilter.ALL, withLogin)
++        val everything = page.shelves.flatMap { it.items }.filter(filter::keep).filter(JktOnly::keep).distinctBy(::keyOf)
+         val grouped = LinkedHashMap<ResultKind, MutableList<MusicItem>>()
+         for (item in everything) grouped.getOrPut(kindOf(item)) { ArrayList() } += item
+         if (hideVideos) {
+@@ -270,7 +271,7 @@ class SearchModel(private val scope: CoroutineScope, private val graph: AppGraph
+             grouped[ResultKind.SONGS]?.removeAll(::looksLikeVideo)
+         }
+         val songs = grouped[ResultKind.SONGS].orEmpty().filterIsInstance<Track>()
+-        var top = page.top?.takeIf(filter::keep)
++        var top = page.top?.takeIf(filter::keep)?.takeIf(JktOnly::keep)
+         if (top is Track && !top.isEpisode) {
+             if (hideVideos && looksLikeVideo(top)) top = matchingSong(top, songs) ?: songs.firstOrNull()
+             if (top is Track && !queryAllowsMedley(q) && isMedley(top, songs)) top = songs.firstOrNull { it.videoId != (top as Track).videoId && !isMedley(it, songs) } ?: top
 diff --git a/app/src/main/kotlin/com/auvalys/music/ui/theme/Theme.kt b/app/src/main/kotlin/com/auvalys/music/ui/theme/Theme.kt
 index 850b75d..205b21b 100644
 --- a/app/src/main/kotlin/com/auvalys/music/ui/theme/Theme.kt
@@ -171620,7 +172534,7 @@ index ac4fa07..84f1528 100644
      <string name="live_leave">Leave</string>
      <string name="live_leave_question">Leave this room?</string>
 diff --git a/app/src/main/res/values-en/strings_look.xml b/app/src/main/res/values-en/strings_look.xml
-index fb8aaf4..a4a4e78 100644
+index fb8aaf4..badeca3 100644
 --- a/app/src/main/res/values-en/strings_look.xml
 +++ b/app/src/main/res/values-en/strings_look.xml
 @@ -4,7 +4,7 @@
@@ -171684,7 +172598,7 @@ index fb8aaf4..a4a4e78 100644
      <string name="look_merchant">Merchant name</string>
      <string name="look_mode_system_a11y">System mode</string>
      <string name="look_mode_light_a11y">Light mode</string>
-@@ -239,9 +239,28 @@
+@@ -239,9 +239,51 @@
      <string name="look_mode_black_a11y">Pure black mode</string>
      <string name="look_palette_a11y">%1$s palette</string>
      <string name="look_weight_thick">Bold</string>
@@ -171713,6 +172627,29 @@ index fb8aaf4..a4a4e78 100644
 +    <string name="wk_next_show">Next show</string>
 +    <string name="wk_next_show_empty">No schedule connected yet</string>
 +    <string name="wk_see_theatre">Open the theatre schedule</string>
++    <string name="wk_search_songs">Search songs</string>
++    <string name="wk_recognize">Identify</string>
++    <string name="wk_shuffle">Shuffle</string>
++    <string name="wk_badge_theatre">THEATRE</string>
++    <string name="wk_schedule">Theatre schedule</string>
++    <string name="wk_menu">Quick menu</string>
++    <string name="wk_menu_close">Close menu</string>
++    <string name="wk_menu_recognize">Identify a song</string>
++    <string name="wk_loading">Loading\u2026</string>
++    <string name="wk_failed">Could not load the data.</string>
++    <string name="wk_retry">Reload</string>
++    <string name="wk_live_none">No member is live right now.</string>
++    <string name="wk_theatre_none">No upcoming show yet</string>
++    <string name="wk_on_air">ON AIR</string>
++    <string name="wk_days_left">In %d days</string>
++    <string name="wk_hours_left">In %d hours</string>
++    <string name="wk_soon">Starting soon</string>
++    <string name="wk_started">since %s</string>
++    <string name="wk_lineup">%d members</string>
++    <string name="wk_search_member">Search members</string>
++    <string name="wk_member_none">Nothing found.</string>
++    <string name="wk_close">Close</string>
++    <string name="wk_live_error">The stream could not be played.</string>
  </resources>
 diff --git a/app/src/main/res/values-en/strings_menus.xml b/app/src/main/res/values-en/strings_menus.xml
 index 6d29ddf..269faab 100644
@@ -171977,10 +172914,18 @@ index c9adfe1..cde2dec 100644
 +    <string name="widget_label_1x1">WOTAKU Player 1×1</string>
  </resources>
 diff --git a/app/src/main/res/values-en/strings_you.xml b/app/src/main/res/values-en/strings_you.xml
-index 2f11c62..f0b21f0 100644
+index 2f11c62..34634e4 100644
 --- a/app/src/main/res/values-en/strings_you.xml
 +++ b/app/src/main/res/values-en/strings_you.xml
-@@ -53,7 +53,7 @@
+@@ -46,14 +46,14 @@
+         <item quantity="one">%1$s, %2$d day to go</item>
+         <item quantity="other">%1$s, %2$d days to go</item>
+     </plurals>
+-    <string name="you_title">You</string>
++    <string name="you_title">Profile</string>
+     <string name="you_activity">Activity</string>
+     <string name="you_history">History</string>
+     <string name="you_stats_recap">Stats and Recap</string>
      <string name="you_tools">Tools</string>
      <string name="you_identify">Identify a song</string>
      <string name="you_equalizer">Equalizer</string>
@@ -172191,7 +173136,7 @@ index 06d49fb..11fbd93 100644
      <string name="live_leave">Keluar</string>
      <string name="live_leave_question">Keluar dari ruang ini?</string>
 diff --git a/app/src/main/res/values/strings_look.xml b/app/src/main/res/values/strings_look.xml
-index bcd6c5b..edba062 100644
+index bcd6c5b..e187d6e 100644
 --- a/app/src/main/res/values/strings_look.xml
 +++ b/app/src/main/res/values/strings_look.xml
 @@ -4,7 +4,7 @@
@@ -172251,7 +173196,7 @@ index bcd6c5b..edba062 100644
      <string name="look_merchant">Nama merchant</string>
      <string name="look_mode_system_a11y">Mode sistem</string>
      <string name="look_mode_light_a11y">Mode terang</string>
-@@ -239,9 +239,28 @@
+@@ -239,9 +239,51 @@
      <string name="look_mode_black_a11y">Mode hitam pekat</string>
      <string name="look_palette_a11y">Palet %1$s</string>
      <string name="look_weight_thick">Tebal</string>
@@ -172280,6 +173225,29 @@ index bcd6c5b..edba062 100644
 +    <string name="wk_next_show">Show berikutnya</string>
 +    <string name="wk_next_show_empty">Jadwal belum tersambung</string>
 +    <string name="wk_see_theatre">Buka jadwal teater</string>
++    <string name="wk_search_songs">Cari lagu</string>
++    <string name="wk_recognize">Kenali</string>
++    <string name="wk_shuffle">Acak</string>
++    <string name="wk_badge_theatre">TEATER</string>
++    <string name="wk_schedule">Jadwal Teater</string>
++    <string name="wk_menu">Menu cepat</string>
++    <string name="wk_menu_close">Tutup menu</string>
++    <string name="wk_menu_recognize">Kenali lagu</string>
++    <string name="wk_loading">Memuat\u2026</string>
++    <string name="wk_failed">Data belum bisa dimuat.</string>
++    <string name="wk_retry">Muat ulang</string>
++    <string name="wk_live_none">Belum ada member yang sedang live.</string>
++    <string name="wk_theatre_none">Belum ada jadwal mendatang</string>
++    <string name="wk_on_air">SEDANG TAYANG</string>
++    <string name="wk_days_left">%d hari lagi</string>
++    <string name="wk_hours_left">%d jam lagi</string>
++    <string name="wk_soon">Segera dimulai</string>
++    <string name="wk_started">mulai %s</string>
++    <string name="wk_lineup">%d member tampil</string>
++    <string name="wk_search_member">Cari member</string>
++    <string name="wk_member_none">Tidak ditemukan.</string>
++    <string name="wk_close">Tutup</string>
++    <string name="wk_live_error">Siaran tidak bisa diputar.</string>
  </resources>
 diff --git a/app/src/main/res/values/strings_menus.xml b/app/src/main/res/values/strings_menus.xml
 index 5406f05..a03e2cc 100644
@@ -172546,10 +173514,18 @@ index 395c60e..5f07e7a 100644
 +    <string name="widget_label_1x1">Pemutar WOTAKU 1×1</string>
  </resources>
 diff --git a/app/src/main/res/values/strings_you.xml b/app/src/main/res/values/strings_you.xml
-index cb6bb9b..0ec1717 100644
+index cb6bb9b..bc619a2 100644
 --- a/app/src/main/res/values/strings_you.xml
 +++ b/app/src/main/res/values/strings_you.xml
-@@ -53,7 +53,7 @@
+@@ -46,14 +46,14 @@
+         <item quantity="one">%1$s · %2$d hari lagi</item>
+         <item quantity="other">%1$s · %2$d hari lagi</item>
+     </plurals>
+-    <string name="you_title">Kamu</string>
++    <string name="you_title">Profil</string>
+     <string name="you_activity">Aktivitas</string>
+     <string name="you_history">Riwayat</string>
+     <string name="you_stats_recap">Statistik dan Recap</string>
      <string name="you_tools">Alat</string>
      <string name="you_identify">Kenali musik</string>
      <string name="you_equalizer">Ekualiser</string>

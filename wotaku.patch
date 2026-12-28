@@ -2267,10 +2267,10 @@ index 0000000..f45cc68
 +}
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktData.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktData.kt
 new file mode 100644
-index 0000000..0ea2acb
+index 0000000..75618e0
 --- /dev/null
 +++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktData.kt
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,138 @@
 +package com.auvalys.music.feature.wotaku
 +
 +import androidx.compose.runtime.getValue
@@ -2289,7 +2289,16 @@ index 0000000..0ea2acb
 +
 +private const val SERVER = "https://wotaku-api.vercel.app/api/"
 +
-+data class JktLive(val name: String, val image: String?, val platform: String, val startedAt: Instant?, val stream: String?)
++/** [stream] is what the app may play itself; [page] is the broadcast on its own platform. */
++data class JktLive(
++    val name: String,
++    val image: String?,
++    val platform: String,
++    val startedAt: Instant?,
++    val stream: String?,
++    val page: String?,
++    val isGroup: Boolean,
++)
 +
 +data class JktShow(
 +    val id: String,
@@ -2361,7 +2370,19 @@ index 0000000..0ea2acb
 +    private fun parseLive(list: JSONArray): List<JktLive> = list.objects().mapNotNull { o ->
 +        val name = o.text("name") ?: return@mapNotNull null
 +        val stream = o.optJSONArray("streaming_url_list")?.objects()?.firstNotNullOfOrNull { it.text("url") }
-+        JktLive(name, o.text("img_alt") ?: o.text("img"), o.text("type").orEmpty(), time(o.text("started_at")), stream)
++        val platform = o.text("type").orEmpty().lowercase()
++        val isGroup = o.optBoolean("is_group", false)
++        val key = o.text("url_key")
++        val slug = o.text("slug")
++        val page = when {
++            platform == "youtube" -> stream?.takeIf { "youtu" in it } ?: "https://www.youtube.com/@JKT48"
++            platform == "showroom" && key != null -> "https://www.showroom-live.com/r/$key"
++            platform == "idn" && key != null -> "https://www.idn.app/$key" + if (slug != null) "/live/$slug" else ""
++            else -> null
++        }
++        // group broadcasts are the theatre shows, which are ticketed: those open on the platform that sells them
++        val own = stream?.takeIf { !isGroup && platform != "youtube" }
++        JktLive(name, o.text("img_alt") ?: o.text("img"), platform, time(o.text("started_at")), own, page, isGroup)
 +    }
 +
 +    private fun parseShows(list: JSONArray): List<JktShow> = list.objects().mapNotNull { o ->
@@ -2516,12 +2537,17 @@ index 0000000..e55af9b
 +}
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
 new file mode 100644
-index 0000000..6f1888e
+index 0000000..f7362f9
 --- /dev/null
 +++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
-@@ -0,0 +1,478 @@
+@@ -0,0 +1,501 @@
 +package com.auvalys.music.feature.wotaku
 +
++import android.content.ActivityNotFoundException
++import android.content.Context
++import android.content.Intent
++import android.net.Uri
++import android.widget.Toast
 +import androidx.compose.foundation.layout.aspectRatio
 +import androidx.compose.foundation.text.BasicTextField
 +import androidx.compose.material3.AlertDialog
@@ -2678,7 +2704,7 @@ index 0000000..6f1888e
 +    val lives = JktData.live.items
 +    val shows = JktData.shows.items
 +    LaunchedEffect(section) {
-+        if (section == 0) JktData.live.load()
++        if (section < 2) JktData.live.load()
 +        if (section == 1) JktData.shows.load()
 +    }
 +    Page(scope, Navigator.TAB_LIVE) {
@@ -2693,12 +2719,11 @@ index 0000000..6f1888e
 +            0 -> when {
 +                lives == null -> item(key = "wait") { Waiting(JktData.live.failed) { run.launch { JktData.live.load(true) } } }
 +                lives.isEmpty() -> item(key = "none") { Empty(stringResource(R.string.wk_live_none)) }
-+                else -> items(lives.size) { i ->
-+                    val live = lives[i]
-+                    LiveCard(live) { live.stream?.let { LiveActivity.open(context, it, live.name) } }
-+                }
++                else -> items(lives.size) { i -> LiveCard(lives[i]) { watch(context, lives[i]) } }
 +            }
 +            1 -> {
++                val onAir = lives.orEmpty().filter { it.isGroup }
++                items(onAir.size) { i -> LiveCard(onAir[i]) { watch(context, onAir[i]) } }
 +                val coming = shows?.let { JktData.upcoming(it) }
 +                when {
 +                    coming == null -> item(key = "wait") { Waiting(JktData.shows.failed) { run.launch { JktData.shows.load(true) } } }
@@ -2777,6 +2802,21 @@ index 0000000..6f1888e
 +    }
 +}
 +
++/** Plays the stream here when the app may; otherwise opens the broadcast on its platform. */
++private fun watch(context: Context, live: JktLive) {
++    val stream = live.stream
++    if (stream != null) {
++        LiveActivity.open(context, stream, live.name)
++        return
++    }
++    val page = live.page ?: return
++    try {
++        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)))
++    } catch (e: ActivityNotFoundException) {
++        Toast.makeText(context, R.string.wk_live_error, Toast.LENGTH_LONG).show()
++    }
++}
++
 +private val Wib = ZoneId.of("Asia/Jakarta")
 +private val DayTime = DateTimeFormatter.ofPattern("EEEE, d MMM, HH.mm 'WIB'", Locale("id", "ID")).withZone(Wib)
 +private val Clock = DateTimeFormatter.ofPattern("HH.mm", Locale("id", "ID")).withZone(Wib)
@@ -2790,7 +2830,11 @@ index 0000000..6f1888e
 +        AsyncImage(live.image, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
 +        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
 +            Text(live.name, style = Ts.section, color = Au.colors.text, maxLines = 1)
-+            val platform = if (live.platform.equals("idn", ignoreCase = true)) "IDN Live" else "SHOWROOM"
++            val platform = when (live.platform) {
++                "idn" -> "IDN Live"
++                "youtube" -> "YouTube"
++                else -> "SHOWROOM"
++            }
 +            val since = live.startedAt?.let { " \u00b7 " + stringResource(R.string.wk_started, Clock.format(it)) }.orEmpty()
 +            Text(platform + since, style = Ts.secondary, color = Au.colors.muted)
 +        }

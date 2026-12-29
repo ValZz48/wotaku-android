@@ -71,7 +71,7 @@ object LookPrefs {
 
     /** Launcher icon id (see [LauncherIcons]). */
     val LauncherIcon = Pref.string("look_launcher_icon", "default")
-    val Theme = Pref.enum("look_theme_mode", ThemeMode.SYSTEM)
+    val Theme = Pref.enum("look_theme_mode", ThemeMode.LIGHT)
     val ShadeEffect = Pref.enum("look_shade", Shade.SOFT)
     val Font = Pref.string("look_font", "default")
 

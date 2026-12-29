@@ -10,7 +10,7 @@ import com.auvalys.music.core.feature.SettingsPage
 import com.auvalys.music.ui.icons.AuIcons
 
 /**
- * About Auvalys (FEATURES 34.1, DECISIONS 12), the open-source licences list (its row is the last one of "Tentang",
+ * About WOTAKU (FEATURES 34.1, DECISIONS 12), the open-source licences list (its row is the last one of "Tentang",
  * docs/LICENCES-AUDIT.md), and crash handling (34.3): a global handler that opens a crash screen with a shareable
  * report. Nothing is ever uploaded.
  */
@@ -29,7 +29,7 @@ object AboutFeature : Feature {
                 title = R.string.settings_part_about,
                 icon = AuIcons.Info,
                 order = 1000,
-                rows = listOf(R.string.update_check, R.string.update_notify, R.string.look_support),
+                rows = listOf(R.string.look_credits),
             ) { AboutPage.Content(it) },
             // "Lisensi sumber terbuka", opened from the last row of "Tentang" (not on the hub)
             SettingsPage(

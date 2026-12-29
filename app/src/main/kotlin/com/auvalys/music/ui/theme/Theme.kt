@@ -116,47 +116,80 @@ object Au {
 }
 
 /**
- * The neutral tokens of the old app (spec 1.2): P page, S1 cards / sheets, S2 fields and chips, S3 pressed and
- * selected, Ink, T2 secondary text, T3 hints. Pure black changes only P (#000000) and S1 (the old dark page colour).
+ * WOTAKU's colours: white lavender with pink and violet by day, deep violet by night. S1 cards and sheets, S2 fields and
+ * chips, S3 pressed and selected. Pure black changes only the page and the cards.
  */
 internal fun neutralPalette(dark: Boolean, pureBlack: Boolean): Palette =
     if (!dark) {
-        val ink = Color(0xFF0E1116)
         Palette(
-            background = Color(0xFFF5F6F8),
+            background = Color(0xFFF9F5FE),
             surface = Color(0xFFFFFFFF),
-            surfaceHigh = Color(0xFFECEEF2),
-            surfaceHigher = Color(0xFFDFE2E8),
-            line = ink.copy(alpha = 0.08f),
-            text = ink,
-            muted = Color(0xFF4A5160),
-            faint = Color(0xFF656C7A),
-            accent = ink,
-            accentSoft = ink.copy(alpha = 0.07f),
-            onAccent = Color(0xFFF5F6F8),
-            scrim = ink.copy(alpha = 0.40f),
+            surfaceHigh = Color(0xFFF1EAFB),
+            surfaceHigher = Color(0xFFE7DDF6),
+            line = Color(0x14231A52),
+            text = Color(0xFF231A52),
+            muted = Color(0xFF635B8C),
+            faint = Color(0xFF726A9A),
+            accent = Color(0xFFD50B62),
+            accentSoft = Color(0xFFD50B62).copy(alpha = 0.12f),
+            onAccent = Color(0xFFFFFFFF),
+            scrim = Color(0x66231A52),
             error = Color(0xFFC62828),
             dark = false,
-            tertiary = Brand.Blue,
+            neutral = false,
+            tertiary = Color(0xFF6433E6),
             sheet = Color(0xFFFFFFFF),
-            // ink 7 % then white 46 % over the white sheet
-            sheetGroup = Color(0xFFF6F6F7),
+            sheetGroup = Color(0xFFF4EFFC),
             onError = Color(0xFFFFFFFF),
-            errorContainer = Color(0xFFEFDDDF),
+            errorContainer = Color(0xFFF9DDE3),
         )
     } else if (pureBlack) {
         Palette(
             background = Color(0xFF000000),
-            surface = Color(0xFF0B0C0F),
-            onAccent = Color(0xFF000000),
+            surface = Color(0xFF0D0818),
+            surfaceHigh = Color(0xFF251B42),
+            surfaceHigher = Color(0xFF312552),
+            line = Color(0x1AFFFFFF),
+            text = Color(0xFFF6F2FF),
+            muted = Color(0xFFBDB2E0),
+            faint = Color(0xFF968BBE),
+            accent = Color(0xFFFF4FA3),
+            accentSoft = Color(0xFFFF4FA3).copy(alpha = 0.18f),
+            onAccent = Color(0xFF1F0714),
+            scrim = Color(0x8C000000),
+            error = Color(0xFFFF8A80),
+            dark = true,
             pureBlack = true,
-            sheet = Color(0xFF0B0C0F),
-            // white 12 % over #0B0C0F
-            sheetGroup = Color(0xFF28292C),
-            errorContainer = Color(0xFF1F110F),
+            neutral = false,
+            tertiary = Color(0xFFC9B8FF),
+            sheet = Color(0xFF0D0818),
+            sheetGroup = Color(0xFF1F1836),
+            onError = Color(0xFF2A0A0E),
+            errorContainer = Color(0xFF2A0F18),
         )
     } else {
-        Palette()
+        Palette(
+            background = Color(0xFF0D0818),
+            surface = Color(0xFF1B1331),
+            surfaceHigh = Color(0xFF251B42),
+            surfaceHigher = Color(0xFF312552),
+            line = Color(0x1AFFFFFF),
+            text = Color(0xFFF6F2FF),
+            muted = Color(0xFFBDB2E0),
+            faint = Color(0xFF968BBE),
+            accent = Color(0xFFFF4FA3),
+            accentSoft = Color(0xFFFF4FA3).copy(alpha = 0.18f),
+            onAccent = Color(0xFF1F0714),
+            scrim = Color(0x8C000000),
+            error = Color(0xFFFF8A80),
+            dark = true,
+            neutral = false,
+            tertiary = Color(0xFFC9B8FF),
+            sheet = Color(0xFF1B1331),
+            sheetGroup = Color(0xFF2A2045),
+            onError = Color(0xFF2A0A0E),
+            errorContainer = Color(0xFF3A1622),
+        )
     }
 
 /**

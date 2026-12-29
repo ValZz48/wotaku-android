@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Akun Auvalys: Google sign-in and the automatic backup (FEATURES 42, docs/spec/AKUN-AUVALYS.md) -->
+<!-- Akun WOTAKU: Google sign-in and the automatic backup (FEATURES 42, docs/spec/AKUN-AUVALYS.md) -->
 <resources>
-    <string name="account_auvalys_title">Auvalys account</string>
+    <string name="account_auvalys_title">WOTAKU account</string>
     <string name="account_auvalys_sign_in">Sign in with Google</string>
     <string name="account_auvalys_pitch">Your playlists and history stay, even if you delete the app.</string>
     <string name="account_auvalys_card_title">Automatic backup</string>
@@ -37,10 +37,10 @@
     <string name="account_auvalys_unreachable">Can\'t reach the server</string>
     <string name="account_auvalys_server_error">The server has a problem. Try again later.</string>
 
-    <string name="account_auvalys_sign_out_question">Sign out of your Auvalys account?</string>
+    <string name="account_auvalys_sign_out_question">Sign out of your WOTAKU account?</string>
     <string name="account_auvalys_sign_out_message">Automatic backups will stop. Data on this phone stays.</string>
     <string name="account_auvalys_signed_out">You\'re signed out</string>
-    <string name="account_auvalys_delete_question">Delete your Auvalys account?</string>
+    <string name="account_auvalys_delete_question">Delete your WOTAKU account?</string>
     <string name="account_auvalys_delete_message">Your account, backups and Titik Temu memberships are deleted from the server. Data on this phone stays.</string>
     <string name="account_auvalys_delete_confirm">Delete</string>
     <string name="account_auvalys_deleting">Deleting account…</string>
@@ -73,7 +73,7 @@
         <item quantity="other">%1$d settings</item>
     </plurals>
     <string name="account_auvalys_restore_broken">Can\'t read the backup</string>
-    <string name="account_auvalys_restore_newer">Update Auvalys to restore this backup</string>
+    <string name="account_auvalys_restore_newer">Update WOTAKU to restore this backup</string>
     <string name="account_auvalys_restore_stopped">Restore stopped. What was restored stays.</string>
     <string name="account_auvalys_restore_failed">Couldn\'t restore. Try again.</string>
     <string name="account_auvalys_continue">Continue</string>
@@ -92,5 +92,5 @@
     <string name="account_username_same">This is your current username</string>
     <string name="account_username_too_soon">You can change it again on %1$s</string>
     <string name="account_gate_title">Sign in to continue</string>
-    <string name="account_gate_line">This needs an Auvalys account.</string>
+    <string name="account_gate_line">This needs an WOTAKU account.</string>
 </resources>

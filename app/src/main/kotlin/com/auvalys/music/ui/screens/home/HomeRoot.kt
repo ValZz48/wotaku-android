@@ -1,13 +1,14 @@
 package com.auvalys.music.ui.screens.home
 
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.ripple
 import androidx.compose.ui.platform.LocalDensity
 import com.auvalys.music.graph
-import com.auvalys.music.ui.components.FloatingButton
-import com.auvalys.music.ui.components.FloatingStack
 import com.auvalys.music.ui.components.LargeTitleRow
 import com.auvalys.music.ui.components.ProvideRowContext
 import com.auvalys.music.ui.components.ShimmerBlock
@@ -24,7 +25,6 @@ import com.auvalys.music.ui.components.TabTopBar
 import com.auvalys.music.ui.components.Ts
 import com.auvalys.music.ui.components.largeTitleCollapse
 import com.auvalys.music.ui.components.placeholderColor
-import com.auvalys.music.ui.components.rememberShowOnScrollUp
 import com.auvalys.music.ui.components.rememberTopFrost
 import com.auvalys.music.ui.components.scrolledPx
 import com.auvalys.music.ui.components.specClick
@@ -139,7 +139,6 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
     val list = rememberLazyListState()
     val nearEnd by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= list.layoutInfo.totalItemsCount - 3 } == true } }
     LaunchedEffect(nearEnd, sections.size) { if (nearEnd && HomeData.phase1Done) HomeData.loadMore(graph) }
-    val fabsVisible = rememberShowOnScrollUp(list)
     var peek by remember { mutableStateOf<Pair<Track, Rect>?>(null) }
     val cardActions =
         remember(screen, actions) {
@@ -157,13 +156,14 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
     val restPx = with(density) { 6.dp.toPx() }
     val ui = rememberCoroutineScope()
     // re-tapping Beranda scrolls to the top; back with a chip selected clears the chip (spec 2.1)
-    OnTabReselected(com.auvalys.music.ui.nav.Navigator.TAB_HOME) { list.animateScrollToItem(0) }
+    OnTabReselected(com.auvalys.music.ui.nav.Navigator.TAB_SONGS) { list.animateScrollToItem(0) }
     BackHandler(enabled = chip != null) { HomeData.selectChip(graph, null) }
     val collapse: () -> Float = {
         if (chip != null || list.firstVisibleItemIndex > 0) 1f else largeTitleCollapse(list.firstVisibleItemScrollOffset - restPx, rowPx)
     }
     val frost = rememberTopFrost()
-    val top = topRoom()
+    // the greeting sits right under the status bar; with a mood chip picked the bar shows a title, so it keeps its room
+    val top = if (chip == null) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp else topRoom()
     // the catalog's grid follows the page's own width (narrower than the screen next to the side rail)
     var pageWidth by remember { mutableIntStateOf(0) }
     val screenWidth = LocalConfiguration.current.screenWidthDp
@@ -191,6 +191,13 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
                         item(key = "greeting") {
                             Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 LargeTitleRow(stringResource(greeting()), collapse)
+                                // search and the library have no tab of their own: they open from here
+                                com.auvalys.music.feature.wotaku.SongsShortcuts(
+                                    onSearch = { open(Route.Search) },
+                                    onLibrary = { open(Route.Library) },
+                                    onRecognize = { screen.openIfExists(YtScreens.RECOGNITION) },
+                                    onShuffle = { playLucky(screen, sections) },
+                                )
                                 if (playAgain.isNotEmpty()) PlayAgain(playAgain, screen)
                             }
                         }
@@ -218,12 +225,7 @@ fun HomeRoot(entry: Entry, yt: YouTubeMusic, actions: ItemActions, open: (Route)
                 }
                 }
             }
-            TabTopBar(stringResource(R.string.tab_home), collapse = collapse, scrolled = { scrolledPx(list) }, frost = frost)
-            // two small glass buttons, recognition over random play (spec 2.9)
-            FloatingStack(visible = { sections.isNotEmpty() && fabsVisible.value }, bottomPadding = bottomPadding.calculateBottomPadding()) {
-                FloatingButton(AuIcons.Mic, stringResource(R.string.home_recognize), main = false) { screen.openIfExists(YtScreens.RECOGNITION) }
-                FloatingButton(AuIcons.Shuffle, stringResource(R.string.home_shuffle), main = false) { playLucky(screen, sections) }
-            }
+            TabTopBar(stringResource(R.string.tab_songs), collapse = collapse, scrolled = { scrolledPx(list) }, frost = frost)
             peek?.let { (t, r) -> PeekMenu(screen, t, r, onCardTap = { cardActions.onPlay(t, listOf(t)) }, onDismiss = { peek = null }) }
         }
     }

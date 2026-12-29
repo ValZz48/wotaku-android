@@ -191,10 +191,6 @@ private fun SearchPage(model: SearchModel, actions: ItemActions, bottomPadding: 
     LaunchedEffect(Unit) { if (field != model.text) model.type(field) else model.refreshSuggestions() }
     // re-tapping the Search tab focuses the field and opens the keyboard (spec 3.1)
     if (!standalone) {
-        com.auvalys.music.ui.nav.OnTabReselected(com.auvalys.music.ui.nav.Navigator.TAB_SEARCH) {
-            kotlinx.coroutines.delay(150)
-            runCatching { requester.requestFocus() }
-        }
     }
 
     val inResults = model.submitted != null || standalone

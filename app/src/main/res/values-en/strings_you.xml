@@ -46,14 +46,14 @@
         <item quantity="one">%1$s, %2$d day to go</item>
         <item quantity="other">%1$s, %2$d days to go</item>
     </plurals>
-    <string name="you_title">You</string>
+    <string name="you_title">Profile</string>
     <string name="you_activity">Activity</string>
     <string name="you_history">History</string>
     <string name="you_stats_recap">Stats and Recap</string>
     <string name="you_tools">Tools</string>
     <string name="you_identify">Identify a song</string>
     <string name="you_equalizer">Equalizer</string>
-    <string name="you_about">About Auvalys</string>
+    <string name="you_about">About WOTAKU</string>
     <string name="you_more">More</string>
     <string name="you_search">Search</string>
     <string name="you_search_history">Search history</string>

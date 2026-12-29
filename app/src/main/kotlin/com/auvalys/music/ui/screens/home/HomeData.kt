@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.auvalys.music.AppGraph
+import com.auvalys.music.feature.wotaku.JktOnly
 import com.auvalys.music.core.db.PinEntity
 import com.auvalys.music.feature.account.AccountSync
 import com.auvalys.music.feature.account.Connectivity
@@ -165,9 +166,8 @@ object HomeData {
         loadJob =
             graph.scope.launch {
                 val yt = graph.youtube
-                val signedIn = yt.signedIn
-                val homeD = async { attemptResult { yt.home() } }
-                val mixesD = async { if (signedIn) attempt { HomeCompute.accountPlaylists(yt) } ?: emptyList() else emptyList<Playlist>() }
+                val homeD = async { attemptResult { JktOnly.home { q, f -> yt.search(q, f, false).shelves.flatMap { it.items } } } }
+                val mixesD = async { emptyList<Playlist>() }
                 val local = attempt { HomeCompute.phase1(graph) } ?: HomeCompute.LocalPicks.EMPTY
                 val home = withTimeoutOrNull(PHASE1_WAIT_MS) { homeD.await() }
                 val mixes = withTimeoutOrNull(1_000) { mixesD.await() }
@@ -191,7 +191,6 @@ object HomeData {
                     val late = mixesD.await()
                     onMain(g) { content = content.copy(mixes = late) }
                 }
-                phase2(graph, g)
             }
     }
 

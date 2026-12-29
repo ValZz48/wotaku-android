@@ -1,5 +1,6 @@
 package com.auvalys.music.playback
 
+import com.auvalys.music.feature.wotaku.JktOnly
 import android.content.Context
 import android.os.Bundle
 import androidx.annotation.OptIn
@@ -551,7 +552,7 @@ internal class QueueController(
     private fun contentFilter(tracks: List<Track>): List<Track> {
         val noExplicit = prefs.now(PlaybackPrefs.HideExplicit)
         val noVideo = prefs.now(PlaybackPrefs.HideVideoSongs)
-        return tracks.filter { (!noExplicit || !it.explicit) && (!noVideo || !it.isVideo) }
+        return tracks.filter { JktOnly.keep(it) && (!noExplicit || !it.explicit) && (!noVideo || !it.isVideo) }
     }
 
     /**

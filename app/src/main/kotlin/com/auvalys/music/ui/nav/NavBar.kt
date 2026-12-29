@@ -90,7 +90,6 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.auvalys.music.R
-import com.auvalys.music.ui.icons.AuIcons
 import com.auvalys.music.ui.theme.Au
 import com.auvalys.music.ui.theme.CapsuleShape
 import com.auvalys.music.ui.theme.GlassKind
@@ -117,9 +116,14 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
-private val tabLabels = listOf(R.string.look_tab_home, R.string.look_tab_search, R.string.look_tab_library, R.string.look_tab_you)
+private val tabLabels = listOf(R.string.look_tab_home, R.string.tab_live, R.string.tab_songs, R.string.tab_member, R.string.tab_profile)
 
-private fun tabIcon(i: Int, selected: Boolean = true): ImageVector = AuIcons.tab(i, selected)
+private fun tabIcon(i: Int, selected: Boolean = true): ImageVector = TabIcons.of(i, selected)
+
+/** Tabs inside the glass capsule; the last one (Profil) is the round button beside it. */
+private const val CAPSULE_TABS = 4
+
+private const val TAB_COUNT = 5
 
 /**
  * Folding of the Kaca bar on scroll (spec 5.5): the scrolled distance is summed per direction (reset when the direction
@@ -219,7 +223,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val navState by rememberUpdatedState(nav)
 
-    val pos = remember { Animatable(nav.tab.toFloat()) }
+    val pos = remember { Animatable(nav.tab.coerceAtMost(CAPSULE_TABS - 1).toFloat()) }
     val press = remember { Animatable(0f) }
     val sx = remember { Animatable(1f) }
     val sy = remember { Animatable(1f) }
@@ -260,7 +264,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
 
     // a tab change from elsewhere (back, shortcut, the rail): glide there
     LaunchedEffect(nav.tab) {
-        if (!held && gliding != nav.tab && tapJob?.isActive != true && pos.value != nav.tab.toFloat()) glideTo(nav.tab)
+        if (nav.tab < CAPSULE_TABS && !held && gliding != nav.tab && tapJob?.isActive != true && pos.value != nav.tab.toFloat()) glideTo(nav.tab)
     }
 
     fun tapTab(i: Int) {
@@ -269,6 +273,11 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
             return
         }
         tapJob?.cancel()
+        // Profil is outside the capsule: nothing glides there
+        if (i >= CAPSULE_TABS) {
+            navState.select(i)
+            return
+        }
         tapJob =
             scope.launch {
                 // swell in place, build the page in the next frame, glide two frames later
@@ -294,21 +303,24 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
     val combined = if (sampling) rememberCombinedBackdrop(pageBackdrop!!, tabCopy) else null
     val veil = veilOf(GlassKind.BAR, c.dark, material)
 
-    BoxWithConstraints(modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 6.dp).height(barHeight)) {
+    BoxWithConstraints(modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp).height(barHeight)) {
         val density = LocalDensity.current
         val fullPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val barPx = with(density) { barHeight.toPx() }
         val padPx = with(density) { 4.dp.toPx() }
-        val tabWidthPx = (fullPx - 2 * padPx) / 4f
+        // the capsule leaves room for the round Profil button and a gap
+        val capsulePx = (fullPx - barPx - with(density) { 8.dp.toPx() }).coerceAtLeast(1f)
+        val capsuleWidth = with(density) { capsulePx.toDp() }
+        val tabWidthPx = (capsulePx - 2 * padPx) / CAPSULE_TABS
         val puckH = barHeight * 0.875f
         val puckHpx = with(density) { puckH.toPx() }
-        fun puckLeft(p: Float): Float = if (rtl) fullPx - padPx - (p + 1f) * tabWidthPx else padPx + p * tabWidthPx
+        fun puckLeft(p: Float): Float = if (rtl) capsulePx - padPx - (p + 1f) * tabWidthPx else padPx + p * tabWidthPx
         val glowCenterX = { puckLeft(pos.value) + tabWidthPx / 2f }
         // the bar swells by about 16 dp while the puck is pressed (remembered, so the glass keeps its node)
         val swellBlock: GraphicsLayerScope.() -> Unit =
-            remember(fullPx) {
+            remember(capsulePx) {
                 {
-                    val s = 1f + (16.dp.toPx() / fullPx) * press.value
+                    val s = 1f + (16.dp.toPx() / capsulePx) * press.value
                     scaleX = s
                     scaleY = s
                 }
@@ -327,11 +339,13 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
             if (barShown) {
                 Box(
                     Modifier
-                        .fillMaxSize()
+                        .width(capsuleWidth)
+                        .fillMaxHeight()
+                        .align(Alignment.CenterStart)
                         .graphicsLayer {
                             val p = fold.value
                             transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
-                            scaleX = 1f + (barPx / fullPx - 1f) * p
+                            scaleX = 1f + (barPx / capsulePx - 1f) * p
                             alpha = ((0.75f - p) / 0.2f).coerceIn(0f, 1f)
                             translationX = shift.value
                         }
@@ -341,7 +355,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 val left = puckLeft(pos.value)
-                                if (down.position.x < left || down.position.x > left + tabWidthPx) return@awaitEachGesture
+                                if (navState.tab >= CAPSULE_TABS || down.position.x < left || down.position.x > left + tabWidthPx) return@awaitEachGesture
                                 down.consume()
                                 tapJob?.cancel()
                                 held = true
@@ -354,7 +368,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
                                 val tracker = VelocityTracker()
                                 tracker.addPosition(down.uptimeMillis, down.position)
                                 val longPress =
-                                    if (startTab == Navigator.TAB_SEARCH) {
+                                    if (startTab == Navigator.TAB_SONGS) {
                                         scope.launch {
                                             kotlinx.coroutines.delay(longPressMs)
                                             if (!moved && held) {
@@ -381,7 +395,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
                                     tracker.addPosition(change.uptimeMillis, change.position)
                                     val p = (startPos + (if (rtl) -accum else accum) / tabWidthPx).coerceIn(0f, 3f)
                                     dragVelocity.floatValue = tracker.calculateVelocity().x / tabWidthPx * (if (rtl) -1f else 1f)
-                                    val f = (accum / fullPx).coerceIn(-1f, 1f)
+                                    val f = (accum / capsulePx).coerceIn(-1f, 1f)
                                     scope.launch {
                                         pos.snapTo(p)
                                         shift.snapTo(4.dp.toPx() * sign(f) * easeOut(abs(f)))
@@ -474,10 +488,10 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
                                 ) {
-                                    Icon(tabIcon(i, nav.tab == i), null, tint = c.text, modifier = Modifier.size(iconSize))
+                                    Icon(tabIcon(i, nav.tab == i), null, tint = c.accent, modifier = Modifier.size(iconSize))
                                     if (!slim) {
                                         Spacer(Modifier.height(2.dp))
-                                        Text(stringResource(tabLabels[i]), style = Au.type.label, color = c.text, maxLines = 1)
+                                        Text(stringResource(tabLabels[i]), style = Au.type.label, color = c.accent, maxLines = 1)
                                     }
                                 }
                             }
@@ -485,6 +499,7 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
                     }
                     // the puck, above the tabs; its swell and stretch are a layer transform, so what it shows through its
                     // lens stays registered with the bar instead of being magnified a second time
+                    val puckShown by animateFloatAsState(if (nav.tab < CAPSULE_TABS) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "puck")
                     Puck(
                         sampling = sampleNow,
                         material = material,
@@ -498,7 +513,10 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
                                     val placeable = m.measure(Constraints.fixed(w, h))
                                     layout(w, h) { placeable.place(0, 0) }
                                 }
-                                .graphicsLayer { translationX = puckLeft(pos.value) },
+                                .graphicsLayer {
+                                    translationX = puckLeft(pos.value)
+                                    alpha = puckShown
+                                },
                         layerBlock = {
                             // velocity squash: v in fractions of the full travel per second
                             val v = abs(if (pos.isRunning) pos.velocity else dragVelocity.floatValue) / 3f
@@ -506,6 +524,40 @@ fun GlassTabBar(nav: Navigator, slim: Boolean, fold: State<Float>, folded: Boole
                             scaleY = sy.value * (1f - (0.025f * v).coerceIn(-0.2f, 0.2f))
                         },
                         press = { press.value },
+                    )
+                }
+            }
+            // ---- the round Profil button ----
+            if (barShown) {
+                val selected = nav.tab == Navigator.TAB_PROFILE
+                val interactions = remember { MutableInteractionSource() }
+                val pressed by interactions.collectIsPressedAsState()
+                val swell by animateFloatAsState(if (pressed) 1.14f else 1f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "profile")
+                val chosen by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "chosen")
+                Box(
+                    Modifier
+                        .size(barHeight)
+                        .align(Alignment.CenterEnd)
+                        .graphicsLayer {
+                            val p = fold.value
+                            translationX = (if (rtl) 1f else -1f) * (fullPx - barPx) * p
+                            val s = swell * (1f - 0.28f * p)
+                            scaleX = s
+                            scaleY = s
+                            alpha = ((0.75f - p) / 0.2f).coerceIn(0f, 1f)
+                        }
+                        .glass(CapsuleShape, GlassKind.BAR)
+                        .clip(CapsuleShape)
+                        .semantics { role = Role.Tab }
+                        .combinedClickable(interactionSource = interactions, indication = null, enabled = !folded, onClick = { tapTab(Navigator.TAB_PROFILE) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.fillMaxSize().padding(4.dp).clip(CapsuleShape).drawBehind { drawRect(c.accent.copy(alpha = 0.16f * chosen)) })
+                    Icon(
+                        tabIcon(Navigator.TAB_PROFILE, selected),
+                        stringResource(tabLabels[Navigator.TAB_PROFILE]),
+                        tint = if (selected) c.accent else c.text.copy(alpha = 0.62f),
+                        modifier = Modifier.size(iconSize),
                     )
                 }
             }
@@ -574,7 +626,7 @@ private fun Puck(
 ) {
     val c = Au.colors
     val dark = c.dark
-    val rest = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f)
+    val rest = c.accent.copy(alpha = if (dark) 0.20f else 0.13f)
     if (sampling && combined != null) {
         Box(
             modifier.drawBackdrop(
@@ -642,7 +694,7 @@ private fun TabItem(index: Int, selected: Boolean, slim: Boolean, iconSize: Dp, 
     val c = Au.colors
     val haptic = LocalHapticFeedback.current
     // ink, the others ink at 62 %; switches instantly with the route (Kaca)
-    val tint = if (selected) c.text else c.text.copy(alpha = 0.62f)
+    val tint = if (selected) c.accent else c.text.copy(alpha = 0.62f)
     Column(
         modifier
             .semantics { role = Role.Tab }
@@ -652,7 +704,7 @@ private fun TabItem(index: Int, selected: Boolean, slim: Boolean, iconSize: Dp, 
                 indication = null,
                 enabled = enabled,
                 onClick = onTap,
-                onLongClick = if (index == Navigator.TAB_SEARCH) ({
+                onLongClick = if (index == Navigator.TAB_SONGS) ({
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     gestures.onSearchLongPress()
                 }) else null,
@@ -739,11 +791,11 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         scope.launch { pressA.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 700f)) }
-                        val tabW = size.width / 4f
-                        fun tabAt(x: Float) = ((if (rtl) size.width - x else x) / tabW).toInt().coerceIn(0, 3)
+                        val tabW = size.width / TAB_COUNT.toFloat()
+                        fun tabAt(x: Float) = ((if (rtl) size.width - x else x) / tabW).toInt().coerceIn(0, TAB_COUNT - 1)
                         var longJob: Job? = null
                         var longDone = false
-                        if (tabAt(down.position.x) == Navigator.TAB_SEARCH) {
+                        if (tabAt(down.position.x) == Navigator.TAB_SONGS) {
                             longJob =
                                 scope.launch {
                                     kotlinx.coroutines.delay(longPressMs)
@@ -771,11 +823,11 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
                             val shown =
                                 when {
                                     raw < 0f -> (raw * 0.45f).coerceAtLeast(-0.28f)
-                                    raw > 3f -> (3f + (raw - 3f) * 0.45f).coerceAtMost(3.28f)
+                                    raw > TAB_COUNT - 1f -> (TAB_COUNT - 1f + (raw - TAB_COUNT + 1f) * 0.45f).coerceAtMost(TAB_COUNT - 0.72f)
                                     else -> raw
                                 }
                             scope.launch { pos.snapTo(shown) }
-                            val n = shown.roundToInt().coerceIn(0, 3)
+                            val n = shown.roundToInt().coerceIn(0, TAB_COUNT - 1)
                             if (n != nearest) {
                                 nearest = n
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -793,7 +845,7 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
                         dragging = false
                         val v = tracker.calculateVelocity().x * (if (rtl) -1f else 1f)
                         val projected = pos.value + v / tabW * 0.18f
-                        val target = projected.roundToInt().coerceIn(0, 3)
+                        val target = projected.roundToInt().coerceIn(0, TAB_COUNT - 1)
                         scope.launch { stretch.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 500f)) }
                         scope.launch { pressA.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 520f)) }
                         scope.launch { pos.animateTo(target.toFloat(), spring(dampingRatio = 0.55f, stiffness = 360f)) }
@@ -804,7 +856,7 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
                     }
                 },
         ) {
-            val tabW = constraints.maxWidth / 4f
+            val tabW = constraints.maxWidth / TAB_COUNT.toFloat()
             val gap = with(density) { 8.dp.toPx() }
             val base = with(density) { 46.dp.toPx() }
             // the pill
@@ -812,7 +864,7 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
                 Modifier
                     .layout { m, cons ->
                         var w = base
-                        for (i in 0..3) w += closeness(i) * (labelWidths[i] + gap)
+                        for (i in 0 until TAB_COUNT) w += closeness(i) * (labelWidths[i] + gap)
                         val wi = w.roundToInt()
                         val placeable = m.measure(Constraints.fixed(wi, cons.maxHeight))
                         layout(wi, cons.maxHeight) {
@@ -830,7 +882,7 @@ fun FlatTabBar(nav: Navigator, slim: Boolean, gestures: TabGestures, modifier: M
                     .border(1.dp, c.text.copy(alpha = 0.16f), pillShape),
             )
             Row(Modifier.fillMaxSize()) {
-                for (i in 0..3) {
+                for (i in 0 until TAB_COUNT) {
                     val active = if (dragging) pos.value.roundToInt() == i else nav.tab == i
                     val tint by animateColorAsState(if (active) c.text else c.text.copy(alpha = 0.62f), tween(180), label = "tint")
                     val scale by animateFloatAsState(if (active) 1.12f else 1f, spring(dampingRatio = 0.45f, stiffness = 1500f), label = "tab")
@@ -917,7 +969,7 @@ fun SideRail(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
-        for (i in 0..3) {
+        for (i in 0 until TAB_COUNT) {
             val selected = nav.tab == i
             val tint = if (selected) c.text else c.text.copy(alpha = 0.62f)
             Box(
@@ -929,7 +981,7 @@ fun SideRail(
                     .background(if (selected) c.text.copy(alpha = 0.10f) else Color.Transparent)
                     .combinedClickable(
                         onClick = { nav.select(i) },
-                        onLongClick = if (i == Navigator.TAB_SEARCH) ({
+                        onLongClick = if (i == Navigator.TAB_SONGS) ({
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             gestures.onSearchLongPress()
                         }) else null,

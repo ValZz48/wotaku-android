@@ -13,6 +13,7 @@ import com.auvalys.music.core.settings.Pref
 import com.auvalys.music.feature.account.Connectivity
 import com.auvalys.music.feature.explore.ContentFilter
 import com.auvalys.music.feature.explore.ContentPrefs
+import com.auvalys.music.feature.wotaku.JktOnly
 import com.auvalys.music.feature.you.YouPrefs
 import com.auvalys.music.ui.screens.start.LinkTarget
 import com.auvalys.music.ui.screens.start.YtLinks
@@ -141,7 +142,7 @@ class SearchModel(private val scope: CoroutineScope, private val graph: AppGraph
                 val shown = starts.map { it.lowercase() }.toSet()
                 val filter = ContentFilter.now(prefs)
                 val hideVideos = prefs.now(ContentPrefs.HideSearchVideos)
-                val items = answer.items.filter { filter.keep(it) && !(hideVideos && looksLikeVideo(it)) }.distinctBy { keyOf(it) }
+                val items = answer.items.filter { filter.keep(it) && JktOnly.keep(it) && !(hideVideos && looksLikeVideo(it)) }.distinctBy { keyOf(it) }
                 suggest = Suggest(starts, answer.queries.filter { it.lowercase() !in shown }, items)
             }
     }
@@ -221,7 +222,7 @@ class SearchModel(private val scope: CoroutineScope, private val graph: AppGraph
                                 ResultsView.Flat(all.sections.firstOrNull { it.first == ResultKind.EPISODES }?.second.orEmpty(), null)
                             }
                         } else {
-                            val page = yt.search(q, c.filter!!, withLogin)
+                            val page = yt.search(JktOnly.query(q), c.filter!!, withLogin)
                             val shelf = page.shelves.firstOrNull()
                             ResultsView.Flat(cleanFlat(shelf?.items.orEmpty(), c, filter, hideVideos), shelf?.continuation)
                         }
@@ -258,11 +259,11 @@ class SearchModel(private val scope: CoroutineScope, private val graph: AppGraph
     }
 
     private fun cleanFlat(items: List<MusicItem>, c: ResultChip, filter: ContentFilter, hideVideos: Boolean): List<MusicItem> =
-        items.filter { filter.keep(it) && (c == ResultChip.VIDEOS || !(hideVideos && c == ResultChip.SONGS && looksLikeVideo(it))) }.distinctBy(::keyOf)
+        items.filter { filter.keep(it) && JktOnly.keep(it) && (c == ResultChip.VIDEOS || !(hideVideos && c == ResultChip.SONGS && looksLikeVideo(it))) }.distinctBy(::keyOf)
 
     private suspend fun buildAll(q: String, filter: ContentFilter, hideVideos: Boolean, withLogin: Boolean): AllResults {
-        val page = yt.search(q, SearchFilter.ALL, withLogin)
-        val everything = page.shelves.flatMap { it.items }.filter(filter::keep).distinctBy(::keyOf)
+        val page = yt.search(JktOnly.query(q), SearchFilter.ALL, withLogin)
+        val everything = page.shelves.flatMap { it.items }.filter(filter::keep).filter(JktOnly::keep).distinctBy(::keyOf)
         val grouped = LinkedHashMap<ResultKind, MutableList<MusicItem>>()
         for (item in everything) grouped.getOrPut(kindOf(item)) { ArrayList() } += item
         if (hideVideos) {
@@ -270,7 +271,7 @@ class SearchModel(private val scope: CoroutineScope, private val graph: AppGraph
             grouped[ResultKind.SONGS]?.removeAll(::looksLikeVideo)
         }
         val songs = grouped[ResultKind.SONGS].orEmpty().filterIsInstance<Track>()
-        var top = page.top?.takeIf(filter::keep)
+        var top = page.top?.takeIf(filter::keep)?.takeIf(JktOnly::keep)
         if (top is Track && !top.isEpisode) {
             if (hideVideos && looksLikeVideo(top)) top = matchingSong(top, songs) ?: songs.firstOrNull()
             if (top is Track && !queryAllowsMedley(q) && isMedley(top, songs)) top = songs.firstOrNull { it.videoId != (top as Track).videoId && !isMedley(it, songs) } ?: top

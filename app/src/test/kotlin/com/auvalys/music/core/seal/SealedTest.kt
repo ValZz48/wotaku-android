@@ -34,7 +34,7 @@ class SealedTest {
         val file = SealTestVault.parse(SealTestVault.file().readText(Charsets.UTF_8)).keys
         val asked = SealNames::class.java.declaredFields.filter { it.type == String::class.java }.map { it.get(null) as String }.toSet() + BrowserAgents.NAMES
         // the Google client id is added by the build from a property, never listed in the file
-        assertEquals("a name without a line, or a line nobody reads", asked - SealNames.GOOGLE_CLIENT - SealNames.API_KEY, file)
+        assertEquals("a name without a line, or a line nobody reads", asked - SealNames.GOOGLE_CLIENT - SealNames.API_KEY - SealTestVault.SERVER.keys, file)
     }
 
     @Test
@@ -51,8 +51,8 @@ class SealedTest {
         assertEquals("https://srv.auvalys.id/r/", Sealed.roomLinkPrefix())
         assertEquals("/p/", Sealed.playlistRoute())
         assertEquals("https://srv.auvalys.id/p/", Sealed.playlistLinkPrefix())
-        assertEquals("Auvalys/5.0.0-beta.51 Android", Sealed.appAgent("5.0.0-beta.51"))
-        assertEquals("Auvalys Android", Sealed.plainAgent())
+        assertEquals("WOTAKU/5.0.0-beta.51 Android", Sealed.appAgent("5.0.0-beta.51"))
+        assertEquals("WOTAKU Android", Sealed.plainAgent())
         assertTrue(Sealed.mobileChromeAgent()!!.contains("Chrome/124"))
     }
 

@@ -46,14 +46,14 @@
         <item quantity="one">%1$s · %2$d hari lagi</item>
         <item quantity="other">%1$s · %2$d hari lagi</item>
     </plurals>
-    <string name="you_title">Kamu</string>
+    <string name="you_title">Profil</string>
     <string name="you_activity">Aktivitas</string>
     <string name="you_history">Riwayat</string>
     <string name="you_stats_recap">Statistik dan Recap</string>
     <string name="you_tools">Alat</string>
     <string name="you_identify">Kenali musik</string>
     <string name="you_equalizer">Ekualiser</string>
-    <string name="you_about">Tentang Auvalys</string>
+    <string name="you_about">Tentang WOTAKU</string>
     <string name="you_more">Lainnya</string>
     <string name="you_search">Cari</string>
     <string name="you_search_history">Cari di riwayat</string>

@@ -149,8 +149,9 @@ abstract class NoticesTask : DefaultTask() {
         val kept = comps.filter { strs(it, "maven").isEmpty() || libsOf.getValue(str(it, "id")!!).isNotEmpty() }
         val out = StringBuilder()
         val rule = "-".repeat(78) + "\n"
-        out.append("Auvalys - third-party notices\n").append("=".repeat(29)).append("\n\n")
-        out.append("Auvalys is closed-source software by DAPZ.DEV. It contains the open-source components listed below.\n")
+        out.append("WOTAKU - third-party notices\n").append("=".repeat(28)).append("\n\n")
+        out.append("WOTAKU is free software under the GPL-3.0, a modified version of Auvalys by DAPZ.DEV. It also contains\n")
+        out.append("the components listed below.\n")
         out.append("Each component stays under its own licence; the copyright lines, notices and licence texts that\n")
         out.append("these licences ask to be passed on are reproduced in full in this file.\n")
         out.append("Built for the ${variantName.get()} variant from app/licenses/components.json.\n\n")
@@ -360,7 +361,7 @@ abstract class SealTask : DefaultTask() {
 androidComponents {
     onVariants { variant ->
         // each beta gets its own version code above the release's
-        if (variant.buildType == "preview") variant.outputs.forEach { it.versionCode.set(500 + auvalysBeta) }
+        if (variant.buildType == "preview") variant.outputs.forEach { it.versionCode.set(1 + auvalysBeta) }
         val cap = variant.name.replaceFirstChar { it.uppercase() }
         val notices =
             tasks.register<NoticesTask>("generate${cap}Notices") {
@@ -427,12 +428,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.auvalys.music"
+        applicationId = "id.orangganteng.wotaku"
         minSdk = 26
         targetSdk = 36
-        // the old Auralys ended at 463; the rewrite starts above it (it has had its own id since the first rename; com.auvalys.music since the rename to Auvalys)
-        versionCode = 500
-        versionName = "5.0.0"
+        versionCode = 1
+        versionName = "0.1.0"
         // the salt of the sealed strings (not secret); the Google client id is sealed too, no longer a BuildConfig field
         buildConfigField("String", "SEAL_SALT", "\"$sealSalt\"")
     }
@@ -527,6 +527,8 @@ dependencies {
     implementation("androidx.compose.material3:material3:1.5.0-alpha28")
 
     implementation("androidx.media3:media3-exoplayer:1.10.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.10.1")
+    implementation("androidx.media3:media3-ui:1.10.1")
     implementation("androidx.media3:media3-session:1.10.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.10.1")
     // lyrics share video: H.264 + AAC MP4 from drawn frames and a clip of the song (Apache-2.0, same version as the player)

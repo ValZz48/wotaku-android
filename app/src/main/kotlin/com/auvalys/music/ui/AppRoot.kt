@@ -152,18 +152,19 @@ class NavKeeper : androidx.lifecycle.ViewModel() {
 
 /** A new navigator on the start tab: a launcher shortcut, else the "Tab awal" setting. */
 private fun createNavigator(activity: Activity?, prefs: com.auvalys.music.core.settings.Prefs): Navigator {
-    val fromShortcut =
+    val page =
         when (activity?.intent?.action) {
-            ACTION_OPEN_SEARCH -> Navigator.TAB_SEARCH
-            ACTION_OPEN_LIBRARY -> Navigator.TAB_LIBRARY
-            else -> null
+            ACTION_OPEN_SEARCH -> Route.Search
+            ACTION_OPEN_LIBRARY -> Route.Library
+            else ->
+                when (runCatching { prefs.now(LookPrefs.DefaultTab) }.getOrDefault(StartTab.HOME)) {
+                    StartTab.HOME -> null
+                    StartTab.SEARCH -> Route.Search
+                    StartTab.LIBRARY -> Route.Library
+                }
         }
-    val start = fromShortcut ?: when (runCatching { prefs.now(LookPrefs.DefaultTab) }.getOrDefault(StartTab.HOME)) {
-        StartTab.HOME -> Navigator.TAB_HOME
-        StartTab.SEARCH -> Navigator.TAB_SEARCH
-        StartTab.LIBRARY -> Navigator.TAB_LIBRARY
-    }
-    return Navigator(start)
+    // search and the library are pages of the Lagu tab
+    return if (page == null) Navigator() else Navigator(Navigator.TAB_SONGS).also { it.open(page) }
 }
 
 /**
@@ -191,8 +192,8 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
         val listener =
             Consumer<Intent> { intent ->
                 when (intent.action) {
-                    ACTION_OPEN_SEARCH -> nav.select(Navigator.TAB_SEARCH)
-                    ACTION_OPEN_LIBRARY -> nav.select(Navigator.TAB_LIBRARY)
+                    ACTION_OPEN_SEARCH -> nav.openOnSongs(Route.Search)
+                    ACTION_OPEN_LIBRARY -> nav.openOnSongs(Route.Library)
                 }
             }
         (activity as? ComponentActivity)?.addOnNewIntentListener(listener)
@@ -340,7 +341,6 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
     // re-tapping the Library tab scrolls the library to the top
     LaunchedEffect(nav) {
         androidx.compose.runtime.snapshotFlow { nav.reselectCount }.collect {
-            if (nav.reselectedTab == Navigator.TAB_LIBRARY) com.auvalys.music.feature.library.LibraryScroll.toTop()
         }
     }
     // tapping a tab while the player is open first collapses it
@@ -370,7 +370,7 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
                 if (rail) {
                     val railShade =
                         androidx.compose.animation.core.animateFloatAsState(
-                            nav.current.route.let { if (it == Route.Home || it == Route.Library || it == Route.You) 1f else 0f },
+                            nav.current.route.let { if (it == Route.Home || it == Route.Library || it == Route.You || it == Route.Beranda || it == Route.Live || it == Route.Member) 1f else 0f },
                             tween(350, easing = FastOutSlowInEasing),
                             label = "railShade",
                         )
@@ -398,6 +398,9 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
                                 saveable.SaveableStateProvider(entry.key) {
                                     when (val r = entry.route) {
                                         Route.Home -> HomeScreen(entry, yt, radioActions, nav::open, bottom, scopeOf(entry, forActions = radioActions))
+                                        Route.Beranda -> com.auvalys.music.feature.wotaku.BerandaPage(scopeOf(entry), nav)
+                                        Route.Live -> com.auvalys.music.feature.wotaku.LivePage(scopeOf(entry))
+                                        Route.Member -> com.auvalys.music.feature.wotaku.MemberPage(scopeOf(entry))
                                         is Route.Settings -> SettingsHub(scopeOf(entry), r)
                                         is Route.Feature ->
                                             Features.screen(r.screenId)?.Content(scopeOf(entry, r.args))

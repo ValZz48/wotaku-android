@@ -224,7 +224,7 @@ internal object TextFit {
     }
 }
 
-/** The proportions of the Auvalys mark's box (AuvalysMark: 402 x 373 grid units). */
+/** The proportions of the logo picture (drawable-nodpi/wotaku_mark.png). */
 internal object AuvalysMarkBox {
-    const val ASPECT = 402f / 373f
+    const val ASPECT = 632f / 414f
 }

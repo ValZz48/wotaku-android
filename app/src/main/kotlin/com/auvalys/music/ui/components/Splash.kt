@@ -45,7 +45,7 @@ import com.auvalys.music.ui.theme.fontFamilyOf
 import kotlinx.coroutines.delay
 
 /**
- * The brand splash (FEATURES 2.1), once per app process: the logo builds itself and "Auvalys Music" settles under it,
+ * The brand splash (FEATURES 2.1), once per app process: the logo builds itself and "WOTAKU" settles under it,
  * about 1.4 s in all, then the page shows. Not replayed when the screen is recreated.
  *
  * Timeline (ms, from the first frame that comes in time): the mark's arc draws in from its top to both ends (0-520),
@@ -175,16 +175,18 @@ object Splash {
         val time = remember(clock) { { clock.floatValue } }
         // the start window's colour and day/night, not the app's theme: the hand-over from it must not change colour
         val background = colorResource(R.color.window)
-        val ink = colorResource(R.color.accent)
+        val accent = colorResource(R.color.accent)
         val dark = isSystemInDarkTheme()
-        // white on dark, dark ink on light
+        val ink = if (dark) Color(0xFFF6F2FF) else Color(0xFF231A52)
+        // the logo keeps its own colours
         val look = remember(dark) { AuvalysMark.forPage(dark) }
         // the warm-up draws the same shapes in the background colour
         val hidden = remember(background) { AuvalysMark.Look(background) }
         val markInk = if (warm) background else ink
+        val tagInk = if (warm) background else accent
         val family = remember { fontFamilyOf(AppFont.DEFAULT) }
         val wordStyle = remember(family) { TextStyle(fontFamily = family, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, lineHeight = 42.sp, letterSpacing = (-0.6).sp) }
-        val tagStyle = remember(family) { TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.46.em) }
+        val tagStyle = remember(family) { TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.28.em) }
         Box(
             Modifier
                 .fillMaxSize()
@@ -203,12 +205,12 @@ object Splash {
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    // the mark's own box (112 x 104 dp)
-                    Box(Modifier.size(112.dp, 104.dp).mark(time, if (warm) hidden else look))
+                    // the mark's own box, in the logo's proportions
+                    Box(Modifier.size(150.dp, 98.dp).mark(time, if (warm) hidden else look))
                     Spacer(Modifier.height(18.dp))
-                    Letters("Auvalys", wordStyle, markInk, time, start = 440f, stagger = 37.5f, duration = 380f, rise = 16f, spread = 0f)
+                    Letters("WOTAKU", wordStyle, markInk, time, start = 440f, stagger = 37.5f, duration = 380f, rise = 16f, spread = 0f)
                     Spacer(Modifier.height(4.dp))
-                    Letters("MUSIC", tagStyle, markInk.copy(alpha = 0.62f), time, start = 700f, stagger = 0f, duration = 360f, rise = 6f, spread = 7f)
+                    Letters("JKT48 FAN APP", tagStyle, tagInk, time, start = 700f, stagger = 0f, duration = 360f, rise = 6f, spread = 7f)
                 }
             }
         }
@@ -227,7 +229,7 @@ object Splash {
             val bars = FloatArray(3) { i -> Rise.transform(step(t, 140f + 70f * i, 520f)) }
             drawAuvalysMark(
                 look,
-                scale = size.height / AuvalysMark.BOX_H,
+                scale = size.width / AuvalysMark.BOX_W,
                 arc = Decelerate.transform(step(t, 0f, 520f)),
                 bars = bars,
             )

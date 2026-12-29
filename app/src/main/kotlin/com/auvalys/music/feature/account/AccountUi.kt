@@ -89,7 +89,7 @@ internal object AccountScreens {
 }
 
 /**
- * The account block of the You tab and Settings (12.2): the YouTube Music tile and the Spotify tile side by side,
+ * The account block of the You tab and Settings (12.2): the YouTube Music tile,
  * [underTiles] (the settings hub puts its Auvalys PC row there), and, while signed in, the "Auto-sync with account"
  * switch and "Log out". Other features only call this.
  */
@@ -97,7 +97,6 @@ internal object AccountScreens {
 fun AccountBlock(scope: ScreenScope, modifier: Modifier = Modifier, underTiles: @Composable () -> Unit = {}) {
     val session by YtSession.state.collectAsState()
     var logout by remember { mutableStateOf(false) }
-    val spotify = YtScreens.exists(YtScreens.SPOTIFY)
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val s = session
@@ -119,9 +118,6 @@ fun AccountBlock(scope: ScreenScope, modifier: Modifier = Modifier, underTiles: 
                 },
                 onClick = open,
             )
-            if (spotify) {
-                com.auvalys.music.feature.spotify.SpotifyAccountTile(onClick = { scope.openIfExists(YtScreens.SPOTIFY) }, modifier = Modifier.weight(1f).fillMaxHeight())
-            }
         }
         underTiles()
         if (session != null) {

@@ -20,14 +20,24 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 sealed interface Route {
+    /** The first tab: the JKT48 front page. */
+    data object Beranda : Route
+
+    /** The Live tab: members live now, the theatre and replays. */
+    data object Live : Route
+
+    /** The Member tab. */
+    data object Member : Route
+
+    /** The music feed, shown as the "Lagu" tab. */
     data object Home : Route
 
     data object Search : Route
 
-    /** The Library tab; it shows the screen a feature registered as "library". */
+    /** The library page (opened from Lagu); it shows the screen a feature registered as "library". */
     data object Library : Route
 
-    /** The You tab ("Kamu"); it shows the screen a feature registered as "you". */
+    /** The Profil tab; it shows the screen a feature registered as "you". */
     data object You : Route
 
     data class Album(val browseId: String) : Route
@@ -59,11 +69,11 @@ class Entry(val route: Route) {
 }
 
 /**
- * Four tabs (Home, Search, Library, You), each with its own back stack. Tabs cannot be hidden or reordered.
- * [startTab] is the "Default open tab" setting (0 Home, 1 Search, 2 Library) or a launcher shortcut.
+ * Five tabs (Beranda, Live, Lagu, Member, Profil), each with its own back stack. Tabs cannot be hidden or reordered.
+ * Search and the library are pages opened from Lagu. [startTab] is the "Default open tab" setting or a launcher shortcut.
  */
 class Navigator(startTab: Int = TAB_HOME) {
-    val tabs = listOf(Route.Home, Route.Search, Route.Library, Route.You)
+    val tabs = listOf(Route.Beranda, Route.Live, Route.Home, Route.Member, Route.You)
     private val stacks = tabs.map { mutableStateListOf(Entry(it)) }
 
     var tab by mutableIntStateOf(startTab.coerceIn(0, tabs.lastIndex))
@@ -155,6 +165,12 @@ class Navigator(startTab: Int = TAB_HOME) {
         while (s.size > hub + 1) s.removeAt(s.lastIndex).dispose()
     }
 
+    /** Shows [page] on top of the Lagu tab (search and the library, from a shortcut or a link). */
+    fun openOnSongs(page: Route) {
+        if (tab != TAB_SONGS) select(TAB_SONGS)
+        if (current.route != page) open(page)
+    }
+
     fun select(i: Int) {
         if (i !in tabs.indices) return
         if (tab == i) {
@@ -173,9 +189,10 @@ class Navigator(startTab: Int = TAB_HOME) {
 
     companion object {
         const val TAB_HOME = 0
-        const val TAB_SEARCH = 1
-        const val TAB_LIBRARY = 2
-        const val TAB_YOU = 3
+        const val TAB_LIVE = 1
+        const val TAB_SONGS = 2
+        const val TAB_MEMBER = 3
+        const val TAB_PROFILE = 4
 
         /** Feature screens that exist once in the app (the Dengar Bersama room); features add theirs at start. */
         val singleScreens: MutableSet<String> = java.util.concurrent.CopyOnWriteArraySet()

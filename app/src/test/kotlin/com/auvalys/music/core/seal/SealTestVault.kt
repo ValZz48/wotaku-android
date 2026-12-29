@@ -36,8 +36,28 @@ internal object SealTestVault {
         return out
     }
 
-    /** The plain strings of the file, plus the test Google client id the build would add from its property. */
-    fun plain(): Map<String, String> = parse(file().readText(Charsets.UTF_8)).also { it[SealNames.GOOGLE_CLIENT] = GOOGLE_CLIENT }
+    /** The server names WOTAKU's file leaves out, with test values, so the server code stays tested. */
+    val SERVER: Map<String, String> =
+        mapOf(
+            SealNames.SERVER_BASE to "https://srv.auvalys.id",
+            SealNames.SERVER_LIVE to "/v1/live",
+            SealNames.SERVER_CRASH to "/v1/crash",
+            SealNames.UPDATE_LATEST to "/v1/update/latest?pkg=",
+            SealNames.UPDATE_APK to "/v1/update/apk/",
+            SealNames.ADMIN_CRASHES to "/v1/admin/crashes",
+            SealNames.LINK_TEMU to "/t/",
+            SealNames.LINK_ROOM to "/r/",
+            SealNames.LINK_PLAYLIST to "/p/",
+            SealNames.API_SEARCH to "/search",
+            SealNames.API_STREAM to "/stream/",
+        )
+
+    /** The plain strings of the file, the test server, and the test Google client id the build would add. */
+    fun plain(): Map<String, String> =
+        parse(file().readText(Charsets.UTF_8)).also {
+            it.putAll(SERVER)
+            it[SealNames.GOOGLE_CLIENT] = GOOGLE_CLIENT
+        }
 
     /** [plain] sealed under [key]: what `SealedBlobs.data` is for a real build. */
     fun blobs(key: ByteArray = KEY): Map<String, String> = plain().mapValues { (name, value) -> SealCodec.seal(key, name, value) }

@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Pasang perubahan WOTAKU
-        run: if [ -f wotaku.patch ]; then git apply --whitespace=nowarn wotaku.patch; fi
+        run: echo "wotaku.patch sudah diterapkan di tree — step no-op"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

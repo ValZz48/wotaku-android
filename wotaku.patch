@@ -1226,7 +1226,7 @@ index 2ad4220..e672bd8 100644
  # google.client (the public Google Web client id of the sign-in) is not listed here: the build adds it from the Gradle
  # property auvalysGoogleWebClientId, and leaves it out when that property is empty (no sign-in then).
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index fc265ba..262d4ad 100644
+index fc265ba..b199133 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -42,7 +42,7 @@
@@ -1585,7 +1585,7 @@ index fc265ba..262d4ad 100644
          </activity>
  
          <!-- lyrics over the lock screen: own task, hidden from recents -->
-@@ -736,5 +431,11 @@
+@@ -736,5 +431,15 @@
                  tools:node="remove" />
          </provider>
  
@@ -1595,6 +1595,10 @@ index fc265ba..262d4ad 100644
 +            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
 +            android:exported="false"
 +            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
++        <service
++            android:name=".feature.wotaku.LiveAlertJob"
++            android:exported="false"
++            android:permission="android.permission.BIND_JOB_SERVICE" />
      </application>
  </manifest>
 diff --git a/app/src/main/kotlin/com/auvalys/music/AuvalysApp.kt b/app/src/main/kotlin/com/auvalys/music/AuvalysApp.kt
@@ -2467,39 +2471,152 @@ index 0000000..b183abb
 +}
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveActivity.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveActivity.kt
 new file mode 100644
-index 0000000..e55af9b
+index 0000000..4ee095f
 --- /dev/null
 +++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveActivity.kt
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,426 @@
 +package com.auvalys.music.feature.wotaku
 +
++import android.Manifest
++import android.annotation.SuppressLint
 +import android.content.Context
 +import android.content.Intent
++import android.content.pm.ActivityInfo
++import android.content.res.Configuration
++import android.net.Uri
++import android.os.Build
 +import android.os.Bundle
++import android.view.View
++import android.view.ViewGroup
 +import android.view.WindowManager
++import android.webkit.CookieManager
++import android.webkit.WebChromeClient
++import android.webkit.WebResourceRequest
++import android.webkit.WebView
++import android.webkit.WebViewClient
++import android.widget.FrameLayout
 +import android.widget.Toast
 +import androidx.activity.ComponentActivity
++import androidx.activity.OnBackPressedCallback
++import androidx.activity.compose.setContent
++import androidx.activity.result.contract.ActivityResultContracts
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.safeDrawingPadding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.platform.LocalConfiguration
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.viewinterop.AndroidView
 +import androidx.media3.common.AudioAttributes
 +import androidx.media3.common.MediaItem
 +import androidx.media3.common.PlaybackException
 +import androidx.media3.common.Player
 +import androidx.media3.exoplayer.ExoPlayer
 +import androidx.media3.ui.PlayerView
++import coil3.compose.AsyncImage
 +import com.auvalys.music.R
++import com.auvalys.music.ui.icons.AuIcons
 +
-+/** Plays one member's live stream. Taking audio focus pauses the music while it is open. */
++/**
++ * The watch room. A member's live plays in the app's own player. A ticketed theatre show plays through the official
++ * page of its platform, shown inside the room, where the viewer signs in and uses their own ticket.
++ */
 +class LiveActivity : ComponentActivity() {
 +    private var player: ExoPlayer? = null
++    private var web: WebView? = null
++    private lateinit var stage: FrameLayout
++    private var webFull by mutableStateOf(false)
++
++    /** Asked only when the bell is first switched on. */
++    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
++        if (!granted) Toast.makeText(this, R.string.wk_alert_denied, Toast.LENGTH_LONG).show()
++    }
++
++    /** A web video that asked for the whole screen. */
++    private var fullView: View? = null
++    private var fullDone: WebChromeClient.CustomViewCallback? = null
 +
 +    override fun onCreate(savedInstanceState: Bundle?) {
 +        super.onCreate(savedInstanceState)
-+        val url = intent.getStringExtra(URL)
-+        if (url == null) {
-+            finish()
-+            return
-+        }
-+        title = intent.getStringExtra(NAME)
++        val stream = intent.getStringExtra(STREAM)
++        val page = intent.getStringExtra(PAGE)
++        val room = Room(
++            title = intent.getStringExtra(TITLE).orEmpty(),
++            about = intent.getStringExtra(ABOUT).orEmpty(),
++            details = intent.getStringArrayListExtra(DETAILS).orEmpty(),
++            image = intent.getStringExtra(IMAGE),
++            platform = intent.getStringExtra(PLATFORM).orEmpty(),
++            outside = intent.getStringExtra(OUTSIDE),
++            follow = intent.getStringExtra(FOLLOW),
++            media = when {
++                stream != null -> Media.PLAYER
++                page != null -> Media.PAGE
++                else -> Media.STANDBY
++            },
++        )
 +        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
++
++        val stage = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
++        this.stage = stage
++        if (stream != null) {
++            stage.addView(nativePlayer(stream), match())
++        } else if (page != null) {
++            stage.addView(webPlayer(page), match())
++        }
++        setContent { WatchRoom(room, stage) }
++
++        onBackPressedDispatcher.addCallback(
++            this,
++            object : OnBackPressedCallback(true) {
++                override fun handleOnBackPressed() {
++                    val view = web
++                    when {
++                        fullView != null -> leaveFull()
++                        requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> turn()
++                        view != null && view.canGoBack() -> view.goBack()
++                        else -> finish()
++                    }
++                }
++            },
++        )
++    }
++
++    private fun nativePlayer(url: String): View {
 +        val exo = ExoPlayer.Builder(this).setAudioAttributes(AudioAttributes.DEFAULT, true).build()
 +        exo.addListener(
 +            object : Player.Listener {
@@ -2512,42 +2629,403 @@ index 0000000..e55af9b
 +        exo.prepare()
 +        exo.playWhenReady = true
 +        player = exo
-+        setContentView(PlayerView(this).apply { this.player = exo })
++        return PlayerView(this).also {
++            it.player = exo
++            // a live has nothing to seek; the room draws its own buttons
++            it.useController = false
++        }
++    }
++
++    @SuppressLint("SetJavaScriptEnabled")
++    private fun webPlayer(url: String): View {
++        val view = WebView(this)
++        view.settings.javaScriptEnabled = true
++        view.settings.domStorageEnabled = true
++        view.settings.mediaPlaybackRequiresUserGesture = false
++        CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
++        view.webViewClient = object : WebViewClient() {
++            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
++                val target = request.url
++                if (target.scheme == "https") return false
++                // payment and sign-in links that belong to another app
++                runCatching { startActivity(Intent(Intent.ACTION_VIEW, target)) }
++                return true
++            }
++        }
++        view.webChromeClient = object : WebChromeClient() {
++            override fun onShowCustomView(custom: View, callback: WebChromeClient.CustomViewCallback) {
++                fullView = custom
++                fullDone = callback
++                webFull = true
++                stage.addView(custom, match())
++            }
++
++            override fun onHideCustomView() = leaveFull()
++        }
++        view.loadUrl(url)
++        web = view
++        return view
++    }
++
++    private fun leaveFull() {
++        val view = fullView ?: return
++        fullView = null
++        stage.removeView(view)
++        fullDone?.onCustomViewHidden()
++        fullDone = null
++        webFull = false
++    }
++
++    private fun turn() {
++        requestedOrientation =
++            if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
++                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
++            } else {
++                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
++            }
++    }
++
++    private fun browse(url: String) {
++        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
++    }
++
++    private fun share(title: String, url: String) {
++        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, title + "\n" + url)
++        runCatching { startActivity(Intent.createChooser(send, null)) }
++    }
++
++    /** Picture on top, what is being watched below it. Turned sideways, the picture gets the whole screen. */
++    @Composable
++    private fun WatchRoom(room: Room, stage: FrameLayout) {
++        val sideways = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
++        val full = sideways || webFull
++        val web = room.media == Media.PAGE
++        Column(Modifier.fillMaxSize().background(if (full) Color.Black else RoomPage).safeDrawingPadding()) {
++            // a platform page has its own buttons at the top and bottom, so ours sit above it instead of over it
++            if (web && !full) {
++                Row(Modifier.fillMaxWidth().background(Color.Black).padding(horizontal = 12.dp, vertical = 8.dp)) {
++                    RoundButton(AuIcons.ChevronDown, stringResource(R.string.wk_close)) { finish() }
++                    Spacer(Modifier.weight(1f))
++                    room.outside?.let { RoundButton(AuIcons.Share, stringResource(R.string.wk_room_share)) { share(room.title, it) } }
++                    Spacer(Modifier.width(8.dp))
++                    RoundButton(AuIcons.Fullscreen, stringResource(R.string.wk_room_fullscreen)) { turn() }
++                }
++            }
++            Box((if (full || web) Modifier.fillMaxWidth().weight(1f) else Modifier.fillMaxWidth().aspectRatio(1.23f)).background(Color.Black)) {
++                if (room.media == Media.STANDBY) {
++                    Box(
++                        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1C0B3D), Color(0xFF4A1C7A)))),
++                        contentAlignment = Alignment.Center,
++                    ) {
++                        Text(stringResource(R.string.wk_room_standby), color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
++                    }
++                } else {
++                    AndroidView(factory = { stage }, modifier = Modifier.fillMaxSize())
++                }
++                if (!web) {
++                    RoundButton(AuIcons.ChevronDown, stringResource(R.string.wk_close), Modifier.align(Alignment.TopStart).padding(16.dp)) { finish() }
++                    room.outside?.let {
++                        RoundButton(AuIcons.Share, stringResource(R.string.wk_room_share), Modifier.align(Alignment.TopEnd).padding(16.dp)) { share(room.title, it) }
++                    }
++                    RoundButton(AuIcons.Fullscreen, stringResource(R.string.wk_room_fullscreen), Modifier.align(Alignment.BottomEnd).padding(16.dp)) { turn() }
++                    // the badge only where there is a picture
++                    if (room.media == Media.PLAYER) {
++                        Text(
++                            "LIVE",
++                            color = Color.White,
++                            fontSize = 12.sp,
++                            fontWeight = FontWeight.Bold,
++                            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).clip(CircleShape).background(Accent).padding(horizontal = 12.dp, vertical = 5.dp),
++                        )
++                    }
++                }
++            }
++            if (!full) {
++                Column(if (web) Modifier.fillMaxWidth().background(RoomPage) else Modifier.fillMaxWidth().weight(1f)) {
++                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
++                        AsyncImage(room.image, null, Modifier.size(46.dp).clip(CircleShape).background(Color(0xFFD8D4E3)), contentScale = ContentScale.Crop)
++                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
++                            Text(room.title, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
++                            Text(room.about, color = Muted, fontSize = 14.sp, maxLines = 1)
++                        }
++                        room.follow?.let { Bell(it) }
++                    }
++                    if (!web) {
++                        var tab by rememberSaveable { mutableStateOf(0) }
++                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                            listOf(R.string.wk_room_comments, R.string.wk_room_info).forEachIndexed { i, label ->
++                                val on = i == tab
++                                Box(
++                                    Modifier.weight(1f).height(44.dp).clip(CircleShape).background(Accent.copy(alpha = if (on) 0.14f else 0.05f)).clickable(role = Role.Tab) { tab = i },
++                                    contentAlignment = Alignment.Center,
++                                ) {
++                                    Text(stringResource(label), color = if (on) Accent else Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
++                                }
++                            }
++                        }
++                        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
++                            if (tab == 0) {
++                                // no comment feed yet: say so instead of showing made-up ones
++                                Text(stringResource(R.string.wk_room_comments_empty), color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 32.dp))
++                            } else {
++                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp)) {
++                                    room.details.forEach { Text(it, color = Ink, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp)) }
++                                }
++                            }
++                        }
++                    }
++                    room.outside?.let { url ->
++                        Row(
++                            Modifier.fillMaxWidth().padding(16.dp).height(52.dp).clip(CircleShape).background(Accent).clickable(role = Role.Button) { browse(url) },
++                            horizontalArrangement = Arrangement.Center,
++                            verticalAlignment = Alignment.CenterVertically,
++                        ) {
++                            Text(stringResource(R.string.wk_watch_on, room.platform), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
++                            Icon(AuIcons.OpenExternal, null, tint = Color.White, modifier = Modifier.padding(start = 8.dp).size(18.dp))
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    @Composable
++    private fun Bell(name: String) {
++        var on by remember { mutableStateOf(LiveAlerts.isFollowed(this, name)) }
++        Box(
++            Modifier.size(44.dp).clip(CircleShape).background(if (on) Accent else Color.White).clickable(role = Role.Switch) {
++                on = !on
++                LiveAlerts.set(this, name, on)
++                if (on) {
++                    if (Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
++                    Toast.makeText(this, R.string.wk_alert_on, Toast.LENGTH_SHORT).show()
++                }
++            },
++            contentAlignment = Alignment.Center,
++        ) {
++            Icon(AuIcons.Bell, stringResource(R.string.wk_alert_bell), tint = if (on) Color.White else Ink, modifier = Modifier.size(22.dp))
++        }
++    }
++
++    @Composable
++    private fun RoundButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
++        Box(
++            modifier.size(44.dp).clip(CircleShape).background(Color(0x66000000)).clickable(role = Role.Button, onClick = onClick),
++            contentAlignment = Alignment.Center,
++        ) {
++            Icon(icon, label, tint = Color.White, modifier = Modifier.size(22.dp))
++        }
++    }
++
++    private fun match() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
++
++    override fun onStart() {
++        super.onStart()
++        web?.onResume()
 +    }
 +
 +    override fun onStop() {
 +        super.onStop()
 +        player?.pause()
++        web?.onPause()
 +    }
 +
 +    override fun onDestroy() {
 +        player?.release()
 +        player = null
++        web?.let {
++            (it.parent as? ViewGroup)?.removeView(it)
++            it.destroy()
++        }
++        web = null
 +        super.onDestroy()
 +    }
 +
 +    companion object {
-+        private const val URL = "url"
-+        private const val NAME = "name"
++        private const val STREAM = "stream"
++        private const val PAGE = "page"
++        private const val OUTSIDE = "outside"
++        private const val TITLE = "title"
++        private const val ABOUT = "about"
++        private const val DETAILS = "details"
++        private const val IMAGE = "image"
++        private const val PLATFORM = "platform"
++        private const val FOLLOW = "follow"
 +
-+        fun open(context: Context, url: String, name: String) {
-+            context.startActivity(Intent(context, LiveActivity::class.java).putExtra(URL, url).putExtra(NAME, name))
++        /**
++         * [stream] plays in the app's player; without it the room shows [page]; without both it stands by.
++         * [outside] is the address for the button that leaves the app, and for sharing.
++         */
++        fun open(
++            context: Context,
++            stream: String?,
++            page: String?,
++            outside: String?,
++            platform: String,
++            title: String,
++            about: String,
++            details: List<String>,
++            image: String?,
++            follow: String? = null,
++        ) {
++            context.startActivity(
++                Intent(context, LiveActivity::class.java)
++                    .putExtra(STREAM, stream)
++                    .putExtra(PAGE, page)
++                    .putExtra(OUTSIDE, outside)
++                    .putExtra(PLATFORM, platform)
++                    .putExtra(TITLE, title)
++                    .putExtra(ABOUT, about)
++                    .putStringArrayListExtra(DETAILS, ArrayList(details))
++                    .putExtra(IMAGE, image)
++                    .putExtra(FOLLOW, follow),
++            )
 +        }
++    }
++}
++
++private enum class Media { PLAYER, PAGE, STANDBY }
++
++private class Room(
++    val title: String,
++    val about: String,
++    val details: List<String>,
++    val image: String?,
++    val platform: String,
++    val outside: String?,
++    val follow: String?,
++    val media: Media,
++)
++
++private val RoomPage = Color(0xFFF2F1F7)
++private val Ink = Color(0xFF16141D)
++private val Muted = Color(0xFF6B6680)
++private val Accent = Color(0xFFCC1C66)
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveAlerts.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveAlerts.kt
+new file mode 100644
+index 0000000..fc50b0e
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveAlerts.kt
+@@ -0,0 +1,110 @@
++package com.auvalys.music.feature.wotaku
++
++import android.Manifest
++import android.app.NotificationChannel
++import android.app.NotificationManager
++import android.app.PendingIntent
++import android.app.job.JobInfo
++import android.app.job.JobParameters
++import android.app.job.JobScheduler
++import android.app.job.JobService
++import android.content.ComponentName
++import android.content.Context
++import android.content.pm.PackageManager
++import android.os.Build
++import androidx.core.app.NotificationCompat
++import com.auvalys.music.R
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.cancel
++import kotlinx.coroutines.launch
++
++/*
++ * "Tell me when this member goes live". The names stay on this phone; while there is at least one, a system job looks
++ * at the live list about every 15 minutes and posts one notification per broadcast.
++ */
++object LiveAlerts {
++    private const val JOB = 48001
++    private const val CHANNEL = "wotaku_live"
++
++    private fun store(context: Context) = context.getSharedPreferences("wotaku_alerts", Context.MODE_PRIVATE)
++
++    private fun followed(context: Context): Set<String> = store(context).getStringSet("names", emptySet()).orEmpty()
++
++    fun isFollowed(context: Context, name: String): Boolean = name in followed(context)
++
++    fun set(context: Context, name: String, on: Boolean) {
++        val names = followed(context).toMutableSet()
++        if (on) names.add(name) else names.remove(name)
++        store(context).edit().putStringSet("names", names).apply()
++        val scheduler = context.getSystemService(JobScheduler::class.java)
++        if (names.isEmpty()) {
++            scheduler.cancel(JOB)
++        } else if (scheduler.getPendingJob(JOB) == null) {
++            scheduler.schedule(
++                JobInfo.Builder(JOB, ComponentName(context, LiveAlertJob::class.java))
++                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
++                    .setPeriodic(15 * 60_000L)
++                    .setPersisted(true)
++                    .build(),
++            )
++        }
++    }
++
++    internal suspend fun check(context: Context) {
++        val names = followed(context)
++        if (names.isEmpty()) return
++        JktData.live.load(true)
++        if (JktData.live.failed) return
++        val lives = JktData.live.items ?: return
++        val seen = store(context).getStringSet("seen", emptySet()).orEmpty()
++        val now = lives.filter { it.name in names }
++        val keys = now.map { it.name + "|" + it.startedAt }.toSet()
++        now.filter { it.name + "|" + it.startedAt !in seen }.forEach { notify(context, it) }
++        store(context).edit().putStringSet("seen", keys).apply()
++    }
++
++    private fun notify(context: Context, live: JktLive) {
++        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
++        val manager = context.getSystemService(NotificationManager::class.java)
++        manager.createNotificationChannel(
++            NotificationChannel(CHANNEL, context.getString(R.string.wk_alert_channel), NotificationManager.IMPORTANCE_DEFAULT),
++        )
++        val app = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
++        manager.notify(
++            live.name.hashCode(),
++            NotificationCompat.Builder(context, CHANNEL)
++                .setSmallIcon(R.drawable.ic_notification)
++                .setContentTitle(context.getString(R.string.wk_alert_title, live.name))
++                .setContentText(context.getString(R.string.wk_alert_text))
++                .setContentIntent(PendingIntent.getActivity(context, 0, app, PendingIntent.FLAG_IMMUTABLE))
++                .setAutoCancel(true)
++                .build(),
++        )
++    }
++}
++
++class LiveAlertJob : JobService() {
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
++    private var running: Job? = null
++
++    override fun onStartJob(params: JobParameters): Boolean {
++        running = scope.launch {
++            LiveAlerts.check(applicationContext)
++            jobFinished(params, false)
++        }
++        return true
++    }
++
++    override fun onStopJob(params: JobParameters): Boolean {
++        running?.cancel()
++        return true
++    }
++
++    override fun onDestroy() {
++        scope.cancel()
++        super.onDestroy()
 +    }
 +}
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
 new file mode 100644
-index 0000000..f7362f9
+index 0000000..cbce372
 --- /dev/null
 +++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
-@@ -0,0 +1,501 @@
+@@ -0,0 +1,523 @@
 +package com.auvalys.music.feature.wotaku
 +
-+import android.content.ActivityNotFoundException
 +import android.content.Context
-+import android.content.Intent
-+import android.net.Uri
-+import android.widget.Toast
 +import androidx.compose.foundation.layout.aspectRatio
 +import androidx.compose.foundation.text.BasicTextField
 +import androidx.compose.material3.AlertDialog
@@ -2728,7 +3206,7 @@ index 0000000..f7362f9
 +                when {
 +                    coming == null -> item(key = "wait") { Waiting(JktData.shows.failed) { run.launch { JktData.shows.load(true) } } }
 +                    coming.isEmpty() -> item(key = "none") { Empty(stringResource(R.string.wk_theatre_none)) }
-+                    else -> items(coming.size) { i -> ShowCard(coming[i]) }
++                    else -> items(coming.size) { i -> ShowCard(coming[i], onAir.firstOrNull()) }
 +                }
 +            }
 +            else -> item(key = "empty") { Empty(stringResource(R.string.wk_replay_empty)) }
@@ -2802,20 +3280,36 @@ index 0000000..f7362f9
 +    }
 +}
 +
-+/** Plays the stream here when the app may; otherwise opens the broadcast on its platform. */
-+private fun watch(context: Context, live: JktLive) {
-+    val stream = live.stream
-+    if (stream != null) {
-+        LiveActivity.open(context, stream, live.name)
-+        return
-+    }
-+    val page = live.page ?: return
-+    try {
-+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)))
-+    } catch (e: ActivityNotFoundException) {
-+        Toast.makeText(context, R.string.wk_live_error, Toast.LENGTH_LONG).show()
-+    }
++private fun platformName(platform: String) = when (platform) {
++    "idn" -> "IDN Live"
++    "youtube" -> "YouTube"
++    else -> "SHOWROOM"
 +}
++
++/** Opens the watch room. */
++private fun watch(context: Context, live: JktLive) {
++    val platform = platformName(live.platform)
++    val details = listOfNotNull(
++        context.getString(R.string.wk_room_platform, platform),
++        live.startedAt?.let { context.getString(R.string.wk_room_start, Clock.format(it)) },
++        if (live.isGroup) context.getString(R.string.wk_room_ticket) else null,
++    )
++    LiveActivity.open(context, live.stream, live.page, live.page, platform, live.name, platform, details, live.image, follow = live.name.takeIf { !live.isGroup })
++}
++
++/** The room of a theatre show on air. The picture is whatever the live broadcast carries; without one the room stands by. */
++private fun watchShow(context: Context, show: JktShow, live: JktLive?) {
++    val platform = platformName(live?.platform ?: "showroom")
++    val details = listOfNotNull(
++        context.getString(R.string.wk_room_schedule, DayTime.format(show.start)),
++        if (show.members.isEmpty()) null else context.getString(R.string.wk_room_members, show.members.joinToString(", ")),
++        context.getString(R.string.wk_room_ticket),
++    )
++    val outside = live?.page ?: OFFICIAL_SHOWROOM
++    LiveActivity.open(context, live?.stream, live?.page, outside, platform, show.title, platform, details, live?.image ?: show.banner)
++}
++
++private const val OFFICIAL_SHOWROOM = "https://www.showroom-live.com/r/officialJKT48"
 +
 +private val Wib = ZoneId.of("Asia/Jakarta")
 +private val DayTime = DateTimeFormatter.ofPattern("EEEE, d MMM, HH.mm 'WIB'", Locale("id", "ID")).withZone(Wib)
@@ -2843,7 +3337,8 @@ index 0000000..f7362f9
 +}
 +
 +@Composable
-+private fun ShowCard(show: JktShow) {
++private fun ShowCard(show: JktShow, live: JktLive?) {
++    val context = LocalContext.current
 +    var open by rememberSaveable(show.id) { mutableStateOf(false) }
 +    Column(
 +        Modifier.fillMaxWidth().padding(top = 12.dp).clip(CardShape).background(Au.colors.surface).clickable(role = Role.Button) { open = !open },
@@ -2855,6 +3350,15 @@ index 0000000..f7362f9
 +            Text(show.title, style = Ts.section, color = Au.colors.text)
 +            Text(DayTime.format(show.start), style = Ts.secondary, color = Au.colors.muted)
 +            Text(countdown(show), style = Ts.chip, color = Au.colors.accent, modifier = Modifier.padding(top = 6.dp))
++            // a show on air has a way into the watch room
++            if (!show.start.isAfter(Instant.now())) {
++                TextButton(
++                    { watchShow(context, show, live) },
++                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(CapsuleShape).background(Au.colors.accent),
++                ) {
++                    Text(stringResource(R.string.wk_watch_official), style = Ts.chip, color = Au.colors.onAccent)
++                }
++            }
 +            if (show.memberCount > 0) {
 +                Text(stringResource(R.string.wk_lineup, show.memberCount), style = Ts.secondary, color = Au.colors.text, modifier = Modifier.padding(top = 6.dp))
 +            }
@@ -172578,7 +173082,7 @@ index ac4fa07..84f1528 100644
      <string name="live_leave">Leave</string>
      <string name="live_leave_question">Leave this room?</string>
 diff --git a/app/src/main/res/values-en/strings_look.xml b/app/src/main/res/values-en/strings_look.xml
-index fb8aaf4..badeca3 100644
+index fb8aaf4..524d1ba 100644
 --- a/app/src/main/res/values-en/strings_look.xml
 +++ b/app/src/main/res/values-en/strings_look.xml
 @@ -4,7 +4,7 @@
@@ -172642,7 +173146,7 @@ index fb8aaf4..badeca3 100644
      <string name="look_merchant">Merchant name</string>
      <string name="look_mode_system_a11y">System mode</string>
      <string name="look_mode_light_a11y">Light mode</string>
-@@ -239,9 +239,51 @@
+@@ -239,9 +239,70 @@
      <string name="look_mode_black_a11y">Pure black mode</string>
      <string name="look_palette_a11y">%1$s palette</string>
      <string name="look_weight_thick">Bold</string>
@@ -172694,6 +173198,25 @@ index fb8aaf4..badeca3 100644
 +    <string name="wk_member_none">Nothing found.</string>
 +    <string name="wk_close">Close</string>
 +    <string name="wk_live_error">The stream could not be played.</string>
++    <string name="wk_watch_official">Watch the show</string>
++    <string name="wk_room_ticket">Theatre shows are ticketed. Buy and watch on the official page.</string>
++    <string name="wk_room_standby">The live will appear here</string>
++    <string name="wk_room_info">Info</string>
++    <string name="wk_room_share">Share</string>
++    <string name="wk_room_fullscreen">Full screen</string>
++    <string name="wk_watch_on">Watch on %s</string>
++    <string name="wk_room_platform">Platform: %s</string>
++    <string name="wk_room_start">Started: %s WIB</string>
++    <string name="wk_room_schedule">Schedule: %s</string>
++    <string name="wk_room_members">Performing: %s</string>
++    <string name="wk_room_comments">Comments</string>
++    <string name="wk_room_comments_empty">Comments are not available yet</string>
++    <string name="wk_alert_bell">Tell me when live</string>
++    <string name="wk_alert_on">You will be told when they go live</string>
++    <string name="wk_alert_denied">Notifications were refused, so no alert can appear</string>
++    <string name="wk_alert_channel">Member live</string>
++    <string name="wk_alert_title">%s is live</string>
++    <string name="wk_alert_text">Open WOTAKU to watch</string>
  </resources>
 diff --git a/app/src/main/res/values-en/strings_menus.xml b/app/src/main/res/values-en/strings_menus.xml
 index 6d29ddf..269faab 100644
@@ -173180,7 +173703,7 @@ index 06d49fb..11fbd93 100644
      <string name="live_leave">Keluar</string>
      <string name="live_leave_question">Keluar dari ruang ini?</string>
 diff --git a/app/src/main/res/values/strings_look.xml b/app/src/main/res/values/strings_look.xml
-index bcd6c5b..e187d6e 100644
+index bcd6c5b..0dd03a8 100644
 --- a/app/src/main/res/values/strings_look.xml
 +++ b/app/src/main/res/values/strings_look.xml
 @@ -4,7 +4,7 @@
@@ -173240,7 +173763,7 @@ index bcd6c5b..e187d6e 100644
      <string name="look_merchant">Nama merchant</string>
      <string name="look_mode_system_a11y">Mode sistem</string>
      <string name="look_mode_light_a11y">Mode terang</string>
-@@ -239,9 +239,51 @@
+@@ -239,9 +239,70 @@
      <string name="look_mode_black_a11y">Mode hitam pekat</string>
      <string name="look_palette_a11y">Palet %1$s</string>
      <string name="look_weight_thick">Tebal</string>
@@ -173292,6 +173815,25 @@ index bcd6c5b..e187d6e 100644
 +    <string name="wk_member_none">Tidak ditemukan.</string>
 +    <string name="wk_close">Tutup</string>
 +    <string name="wk_live_error">Siaran tidak bisa diputar.</string>
++    <string name="wk_watch_official">Tonton show</string>
++    <string name="wk_room_ticket">Show teater memakai tiket. Beli dan tonton di halaman resminya.</string>
++    <string name="wk_room_standby">Live akan tampil di sini</string>
++    <string name="wk_room_info">Info</string>
++    <string name="wk_room_share">Bagikan</string>
++    <string name="wk_room_fullscreen">Layar penuh</string>
++    <string name="wk_watch_on">Tonton di %s</string>
++    <string name="wk_room_platform">Platform: %s</string>
++    <string name="wk_room_start">Mulai: %s WIB</string>
++    <string name="wk_room_schedule">Jadwal: %s</string>
++    <string name="wk_room_members">Member tampil: %s</string>
++    <string name="wk_room_comments">Komentar</string>
++    <string name="wk_room_comments_empty">Komentar belum tersedia</string>
++    <string name="wk_alert_bell">Beri tahu saat live</string>
++    <string name="wk_alert_on">Kamu akan diberi tahu saat dia live</string>
++    <string name="wk_alert_denied">Izin notifikasi ditolak, jadi pemberitahuan tidak bisa muncul</string>
++    <string name="wk_alert_channel">Member live</string>
++    <string name="wk_alert_title">%s sedang live</string>
++    <string name="wk_alert_text">Buka WOTAKU untuk menonton</string>
  </resources>
 diff --git a/app/src/main/res/values/strings_menus.xml b/app/src/main/res/values/strings_menus.xml
 index 5406f05..a03e2cc 100644

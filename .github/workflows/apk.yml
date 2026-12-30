@@ -10,8 +10,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Pasang perubahan WOTAKU
-        run: if [ -f wotaku.patch ]; then git apply --whitespace=nowarn wotaku.patch; fi
+        run: |
+          cp wotaku.patch "$RUNNER_TEMP/wotaku.patch"
+          git checkout --detach c1ff03e
+          git apply --whitespace=nowarn "$RUNNER_TEMP/wotaku.patch"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

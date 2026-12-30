@@ -1,17 +1,22 @@
-name: APK WOTAKU
+name: APK salinan
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
+    paths: ['wotaku.patch', '.github/workflows/apk-salinan.yml']
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - name: Pasang perubahan WOTAKU
-        run: echo "wotaku.patch sudah diterapkan di tree — step no-op"
+        with:
+          fetch-depth: 0
+      - name: Pasang patch di atas kode dasar
+        run: |
+          cp wotaku.patch "$RUNNER_TEMP/wotaku.patch"
+          git checkout --detach c1ff03e
+          git apply "$RUNNER_TEMP/wotaku.patch"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -25,6 +30,6 @@ jobs:
         run: bash gradlew :app:assemblePreview --no-daemon --stacktrace
       - uses: actions/upload-artifact@v7
         with:
-          name: WOTAKU-apk
+          name: WOTAKU-apk-salinan
           path: app/build/outputs/apk/preview/*.apk
           if-no-files-found: error

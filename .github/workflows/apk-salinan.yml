@@ -1,0 +1,35 @@
+name: APK salinan
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['wotaku.patch', '.github/workflows/apk-salinan.yml']
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Pasang patch di atas kode dasar
+        run: |
+          cp wotaku.patch "$RUNNER_TEMP/wotaku.patch"
+          git checkout --detach c1ff03e
+          git apply "$RUNNER_TEMP/wotaku.patch"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: actions/cache@v6
+        with:
+          path: ~/.android/debug.keystore
+          key: wotaku-debug-keystore-v1
+      - name: Build APK
+        run: bash gradlew :app:assemblePreview --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v7
+        with:
+          name: WOTAKU-apk-salinan
+          path: app/build/outputs/apk/preview/*.apk
+          if-no-files-found: error

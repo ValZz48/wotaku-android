@@ -1,3 +1,45 @@
+diff --git a/NOTICE.md b/NOTICE.md
+index 02a4778..521614d 100644
+--- a/NOTICE.md
++++ b/NOTICE.md
+@@ -1,3 +1,11 @@
++# WOTAKU
++
++WOTAKU is a modified version of Auvalys 5.0.0 by DAPZ.DEV (https://github.com/Lintar-144hz/Auvalys), under GPL-3.0.
++The fan stickers (`FanStickers.kt`) were drawn for WOTAKU. JKT48 names, pictures and news belong to their owners; WOTAKU
++is not affiliated with JKT48. The notices below are the upstream project's and still apply.
++
++---
++
+ # Third-party notices
+ 
+ Auvalys is free software by DAPZ.DEV, released under the GNU General Public License version 3 (see `LICENSE`). It uses
+diff --git a/README.md b/README.md
+index 6ee6ef1..1f578b9 100644
+--- a/README.md
++++ b/README.md
+@@ -1,3 +1,21 @@
++# WOTAKU
++
++WOTAKU is a fan-made Android app about JKT48. It is not made, approved or sponsored by JKT48 or its management.
++
++It is a modified version of **Auvalys 5.0.0** by DAPZ.DEV (https://github.com/Lintar-144hz/Auvalys, commit c1ff03e),
++changed in 2026 and 2027, and is released under the same GNU General Public License version 3 (see [`LICENSE`](LICENSE)).
++It has its own name and icon and does not use the Auvalys server.
++
++Main changes: JKT48 songs only; Beranda, Live and Member pages with news, theatre schedule and live recaps; a watch room;
++live and show reminders; JKT48 fan stickers in the poster maker. Live, theatre, member and news data come from
++JKT48Connect through WOTAKU's own server, which keeps the API key out of the app.
++
++Credits and third-party licences: [`NOTICE.md`](NOTICE.md).
++
++The text below is the upstream project's own README.
++
++---
++
+ # Auvalys
+ 
+ [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
 index b7f2f02..16e06d3 100644
 --- a/app/build.gradle.kts
@@ -2119,6 +2161,580 @@ index 43bd14e..9c8b116 100644
      val ShadeEffect = Pref.enum("look_shade", Shade.SOFT)
      val Font = Pref.string("look_font", "default")
  
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/poster/PosterModel.kt b/app/src/main/kotlin/com/auvalys/music/feature/poster/PosterModel.kt
+index ea899c8..77c23ee 100644
+--- a/app/src/main/kotlin/com/auvalys/music/feature/poster/PosterModel.kt
++++ b/app/src/main/kotlin/com/auvalys/music/feature/poster/PosterModel.kt
+@@ -139,7 +139,8 @@ enum class LookPreset(val look: Look) {
+ }
+ 
+ @Serializable
+-enum class StickerKind { BIRD, SPARKLE, USER }
++// BIRD stays only so an older draft still opens; the panel no longer offers it
++enum class StickerKind { BIRD, SPARKLE, USER, LIGHTSTICK, OSHI, WOTA, TICKET }
+ 
+ @Serializable
+ data class StickerItem(
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/poster/PosterPanels.kt b/app/src/main/kotlin/com/auvalys/music/feature/poster/PosterPanels.kt
+index 5c8b1c5..1a4887f 100644
+--- a/app/src/main/kotlin/com/auvalys/music/feature/poster/PosterPanels.kt
++++ b/app/src/main/kotlin/com/auvalys/music/feature/poster/PosterPanels.kt
+@@ -433,7 +433,10 @@ private fun StickerPanel(vm: PosterViewModel, openStickerEditor: (StickerEditorS
+     val sel = (vm.selection as? Selection.Sticker)?.let { s -> vm.doc.stickers.firstOrNull { it.uid == s.uid } }
+     Text(stringResource(R.string.poster_sticker_count, vm.doc.stickers.size), style = Au.type.caption, color = PosterUi.Muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+     PFlow {
+-        PPill(stringResource(R.string.poster_sticker_bird)) { vm.addBuiltIn(StickerKind.BIRD) }
++        PPill(stringResource(R.string.poster_sticker_lightstick)) { vm.addBuiltIn(StickerKind.LIGHTSTICK) }
++        PPill(stringResource(R.string.poster_sticker_oshi)) { vm.addBuiltIn(StickerKind.OSHI) }
++        PPill(stringResource(R.string.poster_sticker_wota)) { vm.addBuiltIn(StickerKind.WOTA) }
++        PPill(stringResource(R.string.poster_sticker_ticket)) { vm.addBuiltIn(StickerKind.TICKET) }
+         PPill(stringResource(R.string.poster_sticker_sparkle), PosterIcons.Wand) { vm.addBuiltIn(StickerKind.SPARKLE) }
+         PPill(stringResource(R.string.poster_sticker_add), PosterIcons.Plus) { pickMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+     }
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/poster/render/Decorations.kt b/app/src/main/kotlin/com/auvalys/music/feature/poster/render/Decorations.kt
+index 5731240..1bebe43 100644
+--- a/app/src/main/kotlin/com/auvalys/music/feature/poster/render/Decorations.kt
++++ b/app/src/main/kotlin/com/auvalys/music/feature/poster/render/Decorations.kt
+@@ -90,6 +90,11 @@ object Decorations {
+                 c.scale(k, k)
+                 c.drawPath(bird, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF15191F.toInt() })
+             }
++            StickerKind.LIGHTSTICK, StickerKind.OSHI, StickerKind.WOTA, StickerKind.TICKET -> {
++                val k = w / 240f
++                c.scale(k, k)
++                FanStickers.draw(c, s.kind)
++            }
+             StickerKind.SPARKLE -> {
+                 val k = w / 240f
+                 val under = (0.6f * brightness(s.x, s.y)).coerceIn(0f, 0.6f)
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/poster/render/FanStickers.kt b/app/src/main/kotlin/com/auvalys/music/feature/poster/render/FanStickers.kt
+new file mode 100644
+index 0000000..d01d449
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/poster/render/FanStickers.kt
+@@ -0,0 +1,102 @@
++package com.auvalys.music.feature.poster.render
++
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.RectF
++import android.graphics.Shader
++import android.graphics.Typeface
++import com.auvalys.music.feature.poster.StickerKind
++
++/*
++ * The JKT48 fan stickers, drawn for WOTAKU on a 240 x 240 box centred on 0, 0. They are our own shapes and words:
++ * no official logo and no member's picture.
++ */
++internal object FanStickers {
++    private const val PINK = 0xFFE0217A.toInt()
++    private const val VIOLET = 0xFF7A3FD6.toInt()
++    private const val NIGHT = 0xFF1C0B3D.toInt()
++
++    private fun paint(color: Int = Color.WHITE) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
++
++    private fun blend() = paint().apply { shader = LinearGradient(-100f, -60f, 100f, 60f, PINK, VIOLET, Shader.TileMode.CLAMP) }
++
++    private fun words(size: Float, color: Int = Color.WHITE) = paint(color).apply {
++        textSize = size
++        textAlign = Paint.Align.CENTER
++        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
++    }
++
++    private fun heart(c: Canvas, x: Float, y: Float, r: Float, color: Int) {
++        val path = Path().apply {
++            moveTo(x, y + r)
++            cubicTo(x - r * 1.6f, y - r * 0.1f, x - r * 0.8f, y - r * 1.3f, x, y - r * 0.4f)
++            cubicTo(x + r * 0.8f, y - r * 1.3f, x + r * 1.6f, y - r * 0.1f, x, y + r)
++            close()
++        }
++        c.drawPath(path, paint(color))
++    }
++
++    fun draw(c: Canvas, kind: StickerKind) {
++        when (kind) {
++            StickerKind.LIGHTSTICK -> lightstick(c)
++            StickerKind.OSHI -> oshi(c)
++            StickerKind.WOTA -> wota(c)
++            StickerKind.TICKET -> ticket(c)
++            else -> Unit
++        }
++    }
++
++    private fun lightstick(c: Canvas) {
++        c.save()
++        c.rotate(35f)
++        // the glow, then the tube, its bright core and the grip
++        c.drawRoundRect(RectF(-34f, -118f, 34f, 34f), 34f, 34f, paint(0x33FF5CA8))
++        c.drawRoundRect(RectF(-26f, -110f, 26f, 28f), 26f, 26f, paint(0x66FF5CA8))
++        c.drawRoundRect(RectF(-18f, -102f, 18f, 24f), 18f, 18f, paint(0xFFFF5CA8.toInt()))
++        c.drawRoundRect(RectF(-7f, -90f, 7f, 14f), 7f, 7f, paint(0xFFFFE3F1.toInt()))
++        c.drawRoundRect(RectF(-22f, 24f, 22f, 40f), 6f, 6f, paint())
++        c.drawRoundRect(RectF(-16f, 40f, 16f, 112f), 12f, 12f, paint(NIGHT))
++        c.restore()
++    }
++
++    private fun oshi(c: Canvas) {
++        c.drawRoundRect(RectF(-116f, -54f, 116f, 54f), 54f, 54f, paint())
++        c.drawRoundRect(RectF(-108f, -46f, 108f, 46f), 46f, 46f, blend())
++        heart(c, -62f, 2f, 22f, Color.WHITE)
++        c.drawText("OSHI", 30f, 20f, words(56f))
++    }
++
++    private fun wota(c: Canvas) {
++        c.drawCircle(0f, 0f, 112f, paint())
++        c.drawCircle(0f, 0f, 102f, blend())
++        c.drawText("JKT48", 0f, -20f, words(34f))
++        c.drawText("WOTA", 0f, 34f, words(60f))
++        heart(c, 0f, 68f, 14f, Color.WHITE)
++    }
++
++    private fun ticket(c: Canvas) {
++        // a ticket with a bite out of each side where it tears
++        val shape = Path().apply {
++            addRoundRect(RectF(-116f, -68f, 116f, 68f), 20f, 20f, Path.Direction.CW)
++            fillType = Path.FillType.EVEN_ODD
++        }
++        c.save()
++        c.clipOutPath(Path().apply {
++            addCircle(-116f, 16f, 16f, Path.Direction.CW)
++            addCircle(116f, 16f, 16f, Path.Direction.CW)
++        })
++        c.drawPath(shape, blend())
++        val tear = paint(0x99FFFFFF.toInt())
++        var x = -92f
++        while (x < 92f) {
++            c.drawRect(x, 15f, x + 10f, 17f, tear)
++            x += 18f
++        }
++        c.drawText("TEATER", 0f, -12f, words(48f))
++        c.drawText("JKT48", 0f, 52f, words(28f, 0xFFFFD6EA.toInt()))
++        c.restore()
++    }
++}
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/ChantPage.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/ChantPage.kt
+new file mode 100644
+index 0000000..d465717
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/ChantPage.kt
+@@ -0,0 +1,192 @@
++package com.auvalys.music.feature.wotaku
++
++import android.content.Intent
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.foundation.clickable
++import android.widget.Toast
++import android.net.Uri
++import androidx.compose.animation.animateContentSize
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.asPaddingValues
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.statusBars
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.unit.dp
++import com.auvalys.music.R
++import com.auvalys.music.core.feature.ScreenScope
++import com.auvalys.music.ui.components.BarAction
++import com.auvalys.music.ui.components.Ts
++import com.auvalys.music.ui.icons.AuIcons
++import com.auvalys.music.ui.theme.Au
++
++/** Fan calls of one song, as written by the fan page named in [source]. Calls only: no lyrics, no timings. */
++private class Chant(val title: String, val source: String, val url: String, val parts: List<Pair<String, List<String>>>)
++
++// community versions, not checked by JKT48; old member names are left out on purpose
++private val Chants = listOf(
++    Chant(
++        "Overture", "Anime dan 48 Family (2013)", "http://sadahigekaminaga48.blogspot.com/2013/10/jkt48-chant-guide.html",
++        listOf(
++            "Pembuka" to listOf("Aaaah... Oi! Oi! Oi! Oi! Oi! Oi!"),
++            "MIX 1" to listOf("Taiga, Faiya, Saiba, Faiba, Daiba, Baiba, Jya Jya!"),
++            "MIX 2" to listOf("Tora, Hii, Jinzou, Sen-i, Ama, Shindou, Kasen-tobi-jyokyo!"),
++            "MIX 3" to listOf("Chape, Ape, Kara, Kina, Rara, Tusuke, Myohontusuke!"),
++            "Penutup" to listOf("J! K! T! 48!!", "Sore! Sore! Sore! Sore!"),
++        ),
++    ),
++    Chant(
++        "Heavy Rotation", "Nadhifamily FC (2014)", "http://nadhifamilyfansclub.blogspot.com/2014/09/chant-jkt48.html",
++        listOf(
++            "Intro" to listOf("1, 2, 3, 4!", "Aaa... Yosha ikuzo! (setelah ketukan ke-4)", "MIX Inggris: Taiga, Faiya, Saiba, Faiba, Daiba, Baiba, Jya Jya!"),
++            "Verse" to listOf("[member]", "Chou zetsu kawaii... [member]", "Hai~ Hai! Hai-hai-hai-hai!", "Ooo~ Hai! (4x)"),
++            "Reff" to listOf("I want you! / I need you! / I love you!"),
++            "Tengah lagu" to listOf("MIX Jepang: Tora, Hii, Jinzou, Sen-i, Ama, Shindou, Kasen-tobi-jyokyo!"),
++        ),
++    ),
++    Chant(
++        "Kimi no Koto ga Suki Dakara", "Anime dan 48 Family (2013)", "http://sadahigekaminaga48.blogspot.com/2013/10/jkt48-chant-guide.html",
++        listOf(
++            "Intro" to listOf("Aaaa... Yosh ikuzo!", "MIX Inggris: Taiga, Faiya, Saiba, Faiba, Daiba, Baiba, Jya Jya!", "MIX Jepang: Tora, Hii, Jinzou, Sen-i, Ama, Shindou, Kasen-tobi-jyokyo!"),
++            "Tengah lagu" to listOf("Aku suka! / Daisuki!", "Ku berharap! / Yoroshiku!"),
++        ),
++    ),
++    Chant(
++        "Shonichi", "Anime dan 48 Family (2013)", "http://sadahigekaminaga48.blogspot.com/2013/10/jkt48-chant-guide.html",
++        listOf(
++            "Intro" to listOf("J! Joyful! K! Kawaii! T! Try to be the best! JKT48!! Yeey~"),
++            "Lagu" to listOf("MIX 1 di awal verse 1", "MIX 2 dan 3 sebelum baris verse"),
++        ),
++    ),
++    Chant(
++        "Temodemo no Namida", "Blog Rizki Arif (2014)", "http://blogsirizkiarif.blogspot.com/2014/09/chant-mix-jkt48-setlist-pajama-drive.html",
++        listOf(
++            "Intro" to listOf("Hai! Hai! Hai! Hai!", "Aaaa~ Yossha iku zou (setelah ketukan ke-4)", "MIX Inggris: Taiga, Faiya, Saiba, Faiba, Daiba, Baiba, Jya Jya!"),
++            "Verse" to listOf("[member]", "Chou zetsu kawaii, [member]"),
++        ),
++    ),
++    Chant(
++        "After Rain", "TikTok @ustadzwota", "https://www.tiktok.com/@ustadzwota/video/7271111587744812296",
++        listOf(
++            "Kaihen 3-ren MIX" to listOf("Jinzou faiya faibo waipa!", "Taiga taiga tatatata taiga!", "Chape ape kara kina (2x) Myohontusuke (tepuk), waipa!", "Faiya faiya tora tora kara kina chape ape faama, ama ama jasupa!", "Tora taiga! Tora taiga! Jinzou senni iettaiga!"),
++            "Konton / World Chaos MIX" to listOf("Wa! (6x)", "Warudokaosu!", "Shogyou! Kogure! Shigure! Kagura! Kongousan shoushusha!", "Kokuun! Mujou! Sekai konton!"),
++        ),
++    ),
++    Chant(
++        "Setlist Pajama Drive (pola umum)", "Blog Rizki Arif (2014)", "http://blogsirizkiarif.blogspot.com/2014/09/chant-mix-jkt48-setlist-pajama-drive.html",
++        listOf(
++            "Seruan" to listOf("[member]", "Chou zetsu kawaii, [member]", "Hai! Hai! Hai! Hai!", "Hai Hai! Hai-hai-hai-hai!", "Ooo~ Hai! (4x)", "Jump! Jump! Jump!"),
++            "Aba-aba" to listOf("Yossha iku zou! (setelah ketukan ke-4)", "Aaaa Mou iccho ikuzo!"),
++            "MIX" to listOf("MIX Inggris: Taiga, Faiya, Saiba, Faiba, Daiba, Baiba, Jya Jya!", "MIX Jepang: Tora, Hii, Jinzou, Sen-i, Ama, Shindou, Kasen-tobi-jyokyo!", "MIX Ainu: Chape, Ape, Kara, Kina, Rara, Tusuke, Myohontusuke!"),
++        ),
++    ),
++)
++
++@Composable
++fun ChantPage(scope: ScreenScope) {
++    val context = LocalContext.current
++    var open by rememberSaveable { mutableStateOf<String?>(null) }
++    var playing by rememberSaveable { mutableStateOf<String?>(null) }
++    var editing by rememberSaveable { mutableStateOf(false) }
++    var editor by remember { mutableStateOf(ChantTimings.editor(context)) }
++    var taps by remember { mutableIntStateOf(0) }
++    val current = Chants.firstOrNull { it.title == playing }
++    if (current != null) {
++        ChantPlay(scope, current.title, current.parts.flatMap { it.second }, editing) { playing = null }
++        return
++    }
++    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
++    LazyColumn(
++        modifier = Modifier.fillMaxSize(),
++        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top + 8.dp, bottom = scope.bottomPadding.calculateBottomPadding() + 16.dp),
++    ) {
++        item(key = "head") {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                BarAction(AuIcons.Back, stringResource(R.string.wk_close), tint = Au.colors.text) { scope.back() }
++                Text(
++                    stringResource(R.string.wk_chant),
++                    style = Ts.pageTitle,
++                    color = Au.colors.text,
++                    // seven taps on the title show or hide the timing editor
++                    modifier = Modifier.padding(start = 8.dp).clickable(interactionSource = null, indication = null) {
++                        if (++taps >= 7) {
++                            taps = 0
++                            editor = !editor
++                            ChantTimings.setEditor(context, editor)
++                            Toast.makeText(context, if (editor) R.string.wk_chant_editor_on else R.string.wk_chant_editor_off, Toast.LENGTH_SHORT).show()
++                        }
++                    },
++                )
++            }
++            Text(stringResource(R.string.wk_chant_note), style = Ts.secondary, color = Au.colors.muted, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
++        }
++        items(Chants, key = { it.title }) { chant ->
++            val shown = open == chant.title
++            Column(
++                Modifier
++                    .fillMaxWidth()
++                    .padding(bottom = 10.dp)
++                    .clip(RoundedCornerShape(20.dp))
++                    .background(Au.colors.surface)
++                    .animateContentSize(),
++            ) {
++                Column(Modifier.fillMaxWidth().bounceClick(scale = 0.985f) { open = if (shown) null else chant.title }.padding(16.dp)) {
++                    Text(chant.title, style = Ts.section, color = Au.colors.text)
++                    Text(stringResource(R.string.wk_chant_community), style = Ts.navLabel, color = Au.colors.muted, modifier = Modifier.padding(top = 4.dp))
++                }
++                if (shown) {
++                    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
++                        chant.parts.forEach { (part, calls) ->
++                            Text(part, style = Ts.chip, color = Au.colors.accent, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
++                            calls.forEach { Text(it, style = Ts.secondary, color = Au.colors.text, modifier = Modifier.padding(bottom = 6.dp)) }
++                        }
++                        val timed = ChantTimings.load(context, chant.title) != null
++                        if (timed) {
++                            Text(
++                                stringResource(R.string.wk_chant_follow),
++                                style = Ts.chip,
++                                color = Au.colors.accent,
++                                modifier = Modifier.bounceClick { editing = false; playing = chant.title }.padding(top = 10.dp, bottom = 4.dp),
++                            )
++                        }
++                        if (editor) {
++                            Text(
++                                stringResource(R.string.wk_chant_set_timing),
++                                style = Ts.chip,
++                                color = Au.colors.accent,
++                                modifier = Modifier.bounceClick { editing = true; playing = chant.title }.padding(top = 10.dp, bottom = 4.dp),
++                            )
++                        }
++                        Text(
++                            stringResource(R.string.wk_chant_source, chant.source),
++                            style = Ts.chip,
++                            color = Au.colors.accent,
++                            modifier = Modifier
++                                .bounceClick { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(chant.url))) } }
++                                .padding(top = 10.dp, bottom = 4.dp),
++                        )
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/ChantPlay.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/ChantPlay.kt
+new file mode 100644
+index 0000000..8f9d46c
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/ChantPlay.kt
+@@ -0,0 +1,163 @@
++package com.auvalys.music.feature.wotaku
++
++import android.content.Intent
++import androidx.activity.compose.BackHandler
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.asPaddingValues
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.statusBars
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.itemsIndexed
++import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableLongStateOf
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.hapticfeedback.HapticFeedbackType
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.LocalHapticFeedback
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.unit.dp
++import com.auvalys.music.R
++import com.auvalys.music.core.feature.ScreenScope
++import com.auvalys.music.ui.components.BarAction
++import com.auvalys.music.ui.components.Ts
++import com.auvalys.music.ui.icons.AuIcons
++import com.auvalys.music.ui.theme.Au
++import kotlinx.coroutines.delay
++
++/**
++ * The chant moving along with the song that is playing. With [editing] the calls are buttons instead: a tap writes
++ * down "this call, at this moment", so a call that comes back in a later verse is simply tapped again.
++ */
++@Composable
++fun ChantPlay(scope: ScreenScope, title: String, lines: List<String>, editing: Boolean, onClose: () -> Unit) {
++    val context = LocalContext.current
++    val haptic = LocalHapticFeedback.current
++    var timing by remember { mutableStateOf(ChantTimings.load(context, title)) }
++    var position by remember { mutableLongStateOf(0L) }
++    val player = scope.player
++    val track = player.current?.mediaId
++    val trackTitle = player.current?.mediaMetadata?.title?.toString().orEmpty()
++    val recorded = timing
++    val same = recorded == null || recorded.track == track
++    val events = recorded?.events.orEmpty()
++    val now = if (track != null && same) events.indexOfLast { it.ms <= position } else -1
++
++    BackHandler(onBack = onClose)
++    LaunchedEffect(Unit) {
++        while (true) {
++            position = player.positionMs()
++            delay(100)
++        }
++    }
++
++    fun store(next: List<ChantEvent>, on: String, name: String) {
++        val t = if (next.isEmpty()) null else ChantTiming(on, name, next.sortedBy { it.ms })
++        ChantTimings.save(context, title, t)
++        timing = t
++    }
++
++    val list = rememberLazyListState()
++    LaunchedEffect(now, editing) { if (!editing && now >= 0) list.animateScrollToItem(now, -list.layoutInfo.viewportSize.height / 3) }
++
++    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
++    Column(
++        Modifier
++            .fillMaxSize()
++            .padding(start = 20.dp, end = 20.dp, top = top + 8.dp, bottom = scope.bottomPadding.calculateBottomPadding() + 8.dp),
++    ) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            BarAction(AuIcons.Back, stringResource(R.string.wk_close), tint = Au.colors.text, onClick = onClose)
++            Text(title, style = Ts.section, color = Au.colors.text, modifier = Modifier.padding(start = 8.dp))
++        }
++        val hint =
++            when {
++                track == null -> stringResource(R.string.wk_chant_play_first)
++                !same -> stringResource(R.string.wk_chant_other_track, recorded?.trackTitle.orEmpty())
++                editing -> stringResource(R.string.wk_chant_edit_hint, trackTitle, clock(position), events.size)
++                else -> trackTitle
++            }
++        Text(hint, style = Ts.secondary, color = Au.colors.muted, modifier = Modifier.padding(vertical = 8.dp))
++
++        if (editing) {
++            LazyColumn(Modifier.weight(1f)) {
++                itemsIndexed(lines) { i, line ->
++                    Text(
++                        line,
++                        style = Ts.chip,
++                        color = Au.colors.text,
++                        modifier = Modifier
++                            .fillMaxWidth()
++                            .padding(bottom = 8.dp)
++                            .bounceClick(scale = 0.97f, enabled = track != null && same) {
++                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
++                                store(events + ChantEvent(player.positionMs(), i), track.orEmpty(), trackTitle)
++                            }
++                            .clip(RoundedCornerShape(16.dp))
++                            .background(if (events.getOrNull(now)?.line == i) Au.colors.surfaceHigh else Au.colors.surface)
++                            .padding(16.dp),
++                    )
++                }
++            }
++            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
++                // the last one tapped may sit anywhere in time, so undo takes the call nearest before now
++                ChantAction(stringResource(R.string.wk_chant_undo), now >= 0 && recorded != null) {
++                    recorded?.let { r -> store(events.filterIndexed { i, _ -> i != now }, r.track, r.trackTitle) }
++                }
++                var sure by remember { mutableStateOf(false) }
++                ChantAction(stringResource(if (sure) R.string.wk_chant_clear_sure else R.string.wk_chant_clear), recorded != null) {
++                    if (sure) store(emptyList(), "", "")
++                    sure = !sure
++                }
++                ChantAction(stringResource(R.string.wk_chant_export), recorded != null) {
++                    recorded?.let { r ->
++                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.json(title))
++                        runCatching { context.startActivity(Intent.createChooser(send, null)) }
++                    }
++                }
++            }
++        } else {
++            LazyColumn(Modifier.weight(1f), state = list) {
++                itemsIndexed(events) { i, event ->
++                    val ink by animateColorAsState(if (i == now) Au.colors.accent else Au.colors.muted, label = "call")
++                    Text(
++                        lines.getOrNull(event.line).orEmpty(),
++                        style = if (i == now) Ts.pageTitle else Ts.section,
++                        color = ink,
++                        textAlign = TextAlign.Center,
++                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
++                    )
++                }
++            }
++        }
++    }
++}
++
++@Composable
++private fun ChantAction(label: String, enabled: Boolean, onClick: () -> Unit) {
++    Text(
++        label,
++        style = Ts.chip,
++        color = if (enabled) Au.colors.accent else Au.colors.muted,
++        modifier = Modifier.bounceClick(enabled = enabled, onClick = onClick).padding(12.dp),
++    )
++}
++
++private fun clock(ms: Long): String = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/ChantTiming.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/ChantTiming.kt
+new file mode 100644
+index 0000000..c411d33
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/ChantTiming.kt
+@@ -0,0 +1,47 @@
++package com.auvalys.music.feature.wotaku
++
++import android.content.Context
++import org.json.JSONArray
++import org.json.JSONObject
++
++/** One call at one moment of a song. [line] counts through every call of the chant, in the order the page shows them. */
++data class ChantEvent(val ms: Long, val line: Int)
++
++/** Times recorded against one recording of the song; another version would drift, so [track] has to match. */
++data class ChantTiming(val track: String, val trackTitle: String, val events: List<ChantEvent>) {
++    fun json(chant: String): String =
++        JSONObject()
++            .put("chant", chant)
++            .put("track", track)
++            .put("trackTitle", trackTitle)
++            .put("events", JSONArray().also { all -> events.forEach { all.put(JSONArray().put(it.ms).put(it.line)) } })
++            .toString()
++}
++
++object ChantTimings {
++    /** Times shipped with the app, by chant title. Only times somebody really recorded go here. */
++    private val bundled: Map<String, ChantTiming> = emptyMap()
++
++    private fun prefs(context: Context) = context.getSharedPreferences("wotaku_chant", Context.MODE_PRIVATE)
++
++    fun load(context: Context, chant: String): ChantTiming? {
++        val own = prefs(context).getString("t:$chant", null) ?: return bundled[chant]
++        return runCatching {
++            val o = JSONObject(own)
++            val all = o.getJSONArray("events")
++            val events = List(all.length()) { all.getJSONArray(it).let { e -> ChantEvent(e.getLong(0), e.getInt(1)) } }
++            ChantTiming(o.getString("track"), o.optString("trackTitle"), events)
++        }.getOrNull() ?: bundled[chant]
++    }
++
++    fun save(context: Context, chant: String, timing: ChantTiming?) {
++        val edit = prefs(context).edit()
++        if (timing == null || timing.events.isEmpty()) edit.remove("t:$chant") else edit.putString("t:$chant", timing.json(chant))
++        edit.apply()
++    }
++
++    /** The hidden switch that shows the timing editor. */
++    fun editor(context: Context): Boolean = prefs(context).getBoolean("editor", false)
++
++    fun setEditor(context: Context, on: Boolean) = prefs(context).edit().putBoolean("editor", on).apply()
++}
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/GooeyMenu.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/GooeyMenu.kt
 new file mode 100644
 index 0000000..f45cc68
@@ -2271,10 +2887,10 @@ index 0000000..f45cc68
 +}
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktData.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktData.kt
 new file mode 100644
-index 0000000..75618e0
+index 0000000..c7a196b
 --- /dev/null
 +++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/JktData.kt
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,226 @@
 +package com.auvalys.music.feature.wotaku
 +
 +import androidx.compose.runtime.getValue
@@ -2312,9 +2928,44 @@ index 0000000..75618e0
 +    val banner: String?,
 +    val memberCount: Int,
 +    val members: List<String>,
++    /** The same members by their URL names, to find one member's shows. */
++    val slugs: List<String>,
 +)
 +
-+data class JktMember(val name: String, val nicknames: List<String>, val image: String?)
++data class JktMember(val name: String, val nicknames: List<String>, val image: String?, val slug: String?)
++
++/** What the member's own page adds to the list. A blank field stays null and is not shown. */
++data class JktProfile(val birthdate: Instant?, val height: String?, val bloodType: String?, val intro: String?)
++
++data class JktNews(val id: String, val title: String, val category: String?, val date: Instant?, val url: String, val image: String?)
++
++/** A live that has ended. [gold] counts paid gifts only; there is nothing here to play. */
++data class JktRecap(
++    val id: String,
++    val name: String,
++    val image: String?,
++    val platform: String,
++    val start: Instant?,
++    val end: Instant?,
++    val viewers: Long,
++    val gold: Long,
++    val page: String?,
++)
++
++private fun fetchJson(path: String): JSONObject {
++    val connection = URL(SERVER + path).openConnection() as HttpURLConnection
++    connection.connectTimeout = 10_000
++    connection.readTimeout = 15_000
++    try {
++        check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
++        return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
++    } finally {
++        connection.disconnect()
++    }
++}
++
++/** A member's account on one network; [followers] only where the server counts them. */
++data class JktAccount(val slug: String, val url: String, val followers: Int?)
 +
 +/** One list from the server. It keeps the last good answer, so a failed refresh does not empty the screen. */
 +class Feed<T>(private val path: String, private val freshMs: Long, private val parse: (JSONObject) -> List<T>) {
@@ -2331,7 +2982,7 @@ index 0000000..75618e0
 +        loading = true
 +        failed = false
 +        try {
-+            items = withContext(Dispatchers.IO) { parse(get(path)) }
++            items = withContext(Dispatchers.IO) { parse(fetchJson(path)) }
 +            loadedAt = System.currentTimeMillis()
 +        } catch (e: CancellationException) {
 +            throw e
@@ -2342,23 +2993,41 @@ index 0000000..75618e0
 +        }
 +    }
 +
-+    private fun get(path: String): JSONObject {
-+        val connection = URL(SERVER + path).openConnection() as HttpURLConnection
-+        connection.connectTimeout = 10_000
-+        connection.readTimeout = 15_000
-+        try {
-+            check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
-+            return JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-+        } finally {
-+            connection.disconnect()
-+        }
-+    }
 +}
 +
 +object JktData {
 +    val live = Feed("live", 60_000L) { parseLive(it.getJSONArray("data")) }
 +    val shows = Feed("theater", 15 * 60_000L) { parseShows(it.getJSONObject("data").getJSONArray("theater")) }
 +    val members = Feed("member", 60 * 60_000L) { parseMembers(it.getJSONArray("data")) }
++
++    val news = Feed("news", 60 * 60_000L) { parseNews(it.getJSONObject("data").getJSONArray("news")) }
++    val recaps = Feed("recent", 15 * 60_000L) { parseRecaps(it.getJSONObject("data").getJSONArray("recents")) }
++
++    private val profiles = mutableMapOf<String, JktProfile>()
++
++    /** One member's profile, kept while the app runs. Null when it cannot be loaded. */
++    suspend fun profile(slug: String): JktProfile? = profiles[slug] ?: try {
++        val o = withContext(Dispatchers.IO) { fetchJson("member/$slug") }.getJSONObject("data")
++        JktProfile(time(o.text("birthdate")), o.text("height"), o.text("bloodType"), o.text("jikosokai"))
++            .also { profiles[slug] = it }
++    } catch (e: CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        null
++    }
++
++    private const val DAY = 24 * 60 * 60_000L
++    val instagram = Feed("instagram", DAY) { parseAccounts(it.getJSONObject("data"), "member", "profile_url", "https://www.instagram.com/") }
++    val x = Feed("x", DAY) { parseAccounts(it.getJSONObject("data"), "id", "url", "https://x.com/") }
++    val tiktok = Feed("tiktok", DAY) { parseAccounts(it.getJSONObject("data"), "member", "profile_url", "https://www.tiktok.com/") }
++
++    /** Only links to the network itself are kept. */
++    private fun parseAccounts(data: JSONObject, slug: String, url: String, site: String): List<JktAccount> =
++        data.getJSONArray("members").objects().mapNotNull { o ->
++            val who = o.text(slug) ?: return@mapNotNull null
++            val link = o.text(url)?.takeIf { it.startsWith(site) } ?: return@mapNotNull null
++            JktAccount(who, link, o.optJSONObject("profile")?.optInt("followers", 0)?.takeIf { it > 0 })
++        }
 +
 +    /** Shows that have not ended yet, the nearest first. */
 +    fun upcoming(all: List<JktShow>, now: Instant = Instant.now()): List<JktShow> =
@@ -2389,6 +3058,40 @@ index 0000000..75618e0
 +        JktLive(name, o.text("img_alt") ?: o.text("img"), platform, time(o.text("started_at")), own, page, isGroup)
 +    }
 +
++    private fun parseNews(list: JSONArray): List<JktNews> = list.objects().mapNotNull { o ->
++        val title = o.text("title")?.trim() ?: return@mapNotNull null
++        // only links to the official site are opened
++        val url = o.text("url")?.takeIf { it.startsWith("https://jkt48.com/") } ?: return@mapNotNull null
++        val image = o.optJSONObject("news_image")?.takeIf { it.text("status") == "ready" }?.text("url")
++        JktNews(o.text("id") ?: url, title, o.text("category"), time(o.text("date")), url, image)
++    }
++
++    private fun parseRecaps(list: JSONArray): List<JktRecap> = list.objects().mapNotNull { o ->
++        val member = o.optJSONObject("member") ?: return@mapNotNull null
++        val name = member.text("nickname") ?: member.text("name") ?: return@mapNotNull null
++        val info = o.optJSONObject("live_info")
++        val date = info?.optJSONObject("date")
++        val start = time(date?.text("start"))
++        JktRecap(
++            id = o.text("data_id") ?: o.text("_id") ?: name + start,
++            name = name,
++            image = member.text("img") ?: member.text("img_alt"),
++            platform = o.text("type").orEmpty().lowercase(),
++            start = start,
++            end = time(date?.text("end")),
++            viewers = info?.optJSONObject("viewers")?.optLong("num") ?: 0L,
++            gold = o.optLong("paid_points", 0L),
++            page = recapPage(o),
++        )
++    }
++
++    /** The member's own page on the platform; built here, so only those two sites can ever be opened. */
++    private fun recapPage(o: JSONObject): String? = when (o.text("type").orEmpty().lowercase()) {
++        "idn" -> o.optJSONObject("idn")?.text("username")?.takeIf { it.matches(Regex("[A-Za-z0-9._-]+")) }?.let { "https://www.idn.app/$it" }
++        "showroom" -> o.optLong("room_id", 0L).takeIf { it > 0 }?.let { "https://www.showroom-live.com/room/profile?room_id=$it" }
++        else -> null
++    }
++
 +    private fun parseShows(list: JSONArray): List<JktShow> = list.objects().mapNotNull { o ->
 +        val title = o.text("title") ?: return@mapNotNull null
 +        val start = time(o.text("start_date") ?: o.text("date")) ?: return@mapNotNull null
@@ -2402,6 +3105,7 @@ index 0000000..75618e0
 +            banner = design?.takeIf { it.text("status") == "ready" }?.text("url"),
 +            memberCount = o.optInt("member_count", members.size),
 +            members = members,
++            slugs = o.optJSONArray("members")?.objects()?.mapNotNull { it.text("url_key") }.orEmpty(),
 +        )
 +    }
 +
@@ -2409,7 +3113,7 @@ index 0000000..75618e0
 +        .mapNotNull { o ->
 +            val name = o.text("name") ?: return@mapNotNull null
 +            val nicknames = o.optJSONArray("nicknames")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
-+            JktMember(name, nicknames.filter { it.isNotBlank() }, o.text("img") ?: o.text("img_alt"))
++            JktMember(name, nicknames.filter { it.isNotBlank() }, o.text("img") ?: o.text("img_alt"), o.text("url"))
 +        }
 +        .sortedBy { it.name }
 +}
@@ -2471,12 +3175,26 @@ index 0000000..b183abb
 +}
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveActivity.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveActivity.kt
 new file mode 100644
-index 0000000..4ee095f
+index 0000000..9e06426
 --- /dev/null
 +++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveActivity.kt
-@@ -0,0 +1,426 @@
+@@ -0,0 +1,463 @@
 +package com.auvalys.music.feature.wotaku
 +
++import androidx.compose.animation.Crossfade
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.tween
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.compose.ui.hapticfeedback.HapticFeedbackType
++import androidx.compose.ui.platform.LocalHapticFeedback
++import com.auvalys.music.feature.appearance.LookPrefs
++import com.auvalys.music.graph
++import com.auvalys.music.ui.theme.LocalLook
++import com.auvalys.music.ui.theme.LookState
 +import android.Manifest
 +import android.annotation.SuppressLint
 +import android.content.Context
@@ -2598,7 +3316,11 @@ index 0000000..4ee095f
 +        } else if (page != null) {
 +            stage.addView(webPlayer(page), match())
 +        }
-+        setContent { WatchRoom(room, stage) }
++        setContent {
++            // this screen has its own colours, but moves and presses like the rest of the app
++            val ios by graph.prefs.state(LookPrefs.IosMotion)
++            CompositionLocalProvider(LocalLook provides LookState(iosMotion = ios)) { WatchRoom(room, stage) }
++        }
 +
 +        onBackPressedDispatcher.addCallback(
 +            this,
@@ -2717,7 +3439,7 @@ index 0000000..4ee095f
 +                        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF1C0B3D), Color(0xFF4A1C7A)))),
 +                        contentAlignment = Alignment.Center,
 +                    ) {
-+                        Text(stringResource(R.string.wk_room_standby), color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
++                        Text(stringResource(R.string.wk_room_standby), color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp).shimmer())
 +                    }
 +                } else {
 +                    AndroidView(factory = { stage }, modifier = Modifier.fillMaxSize())
@@ -2735,14 +3457,14 @@ index 0000000..4ee095f
 +                            color = Color.White,
 +                            fontSize = 12.sp,
 +                            fontWeight = FontWeight.Bold,
-+                            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).clip(CircleShape).background(Accent).padding(horizontal = 12.dp, vertical = 5.dp),
++                            modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).pulse().clip(CircleShape).background(Accent).padding(horizontal = 12.dp, vertical = 5.dp),
 +                        )
 +                    }
 +                }
 +            }
 +            if (!full) {
 +                Column(if (web) Modifier.fillMaxWidth().background(RoomPage) else Modifier.fillMaxWidth().weight(1f)) {
-+                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
++                    Row(Modifier.fillMaxWidth().padding(16.dp).appear(0), verticalAlignment = Alignment.CenterVertically) {
 +                        AsyncImage(room.image, null, Modifier.size(46.dp).clip(CircleShape).background(Color(0xFFD8D4E3)), contentScale = ContentScale.Crop)
 +                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
 +                            Text(room.title, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2)
@@ -2752,11 +3474,16 @@ index 0000000..4ee095f
 +                    }
 +                    if (!web) {
 +                        var tab by rememberSaveable { mutableStateOf(0) }
-+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                        val haptic = LocalHapticFeedback.current
++                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).appear(1), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 +                            listOf(R.string.wk_room_comments, R.string.wk_room_info).forEachIndexed { i, label ->
 +                                val on = i == tab
++                                val fill by animateColorAsState(Accent.copy(alpha = if (on) 0.14f else 0.05f), tween(250), label = "tab")
 +                                Box(
-+                                    Modifier.weight(1f).height(44.dp).clip(CircleShape).background(Accent.copy(alpha = if (on) 0.14f else 0.05f)).clickable(role = Role.Tab) { tab = i },
++                                    Modifier.weight(1f).height(44.dp).bounceClick(role = Role.Tab, scale = 0.95f) {
++                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
++                                        tab = i
++                                    }.clip(CircleShape).background(fill),
 +                                    contentAlignment = Alignment.Center,
 +                                ) {
 +                                    Text(stringResource(label), color = if (on) Accent else Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -2764,7 +3491,8 @@ index 0000000..4ee095f
 +                            }
 +                        }
 +                        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp)) {
-+                            if (tab == 0) {
++                            Crossfade(tab, animationSpec = tween(250), label = "tabs") { shownTab ->
++                            if (shownTab == 0) {
 +                                // no comment feed yet: say so instead of showing made-up ones
 +                                Text(stringResource(R.string.wk_room_comments_empty), color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 32.dp))
 +                            } else {
@@ -2772,11 +3500,12 @@ index 0000000..4ee095f
 +                                    room.details.forEach { Text(it, color = Ink, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp)) }
 +                                }
 +                            }
++                            }
 +                        }
 +                    }
 +                    room.outside?.let { url ->
 +                        Row(
-+                            Modifier.fillMaxWidth().padding(16.dp).height(52.dp).clip(CircleShape).background(Accent).clickable(role = Role.Button) { browse(url) },
++                            Modifier.fillMaxWidth().padding(16.dp).height(52.dp).appear(2).bounceClick { browse(url) }.clip(CircleShape).background(Accent),
 +                            horizontalArrangement = Arrangement.Center,
 +                            verticalAlignment = Alignment.CenterVertically,
 +                        ) {
@@ -2792,25 +3521,37 @@ index 0000000..4ee095f
 +    @Composable
 +    private fun Bell(name: String) {
 +        var on by remember { mutableStateOf(LiveAlerts.isFollowed(this, name)) }
++        // the bell swings when it is switched on
++        val swing = remember { Animatable(0f) }
++        val haptic = LocalHapticFeedback.current
++        var rung by remember { mutableIntStateOf(0) }
++        LaunchedEffect(rung) {
++            if (rung > 0) {
++                for (angle in listOf(22f, -18f, 12f, -8f, 0f)) swing.animateTo(angle, tween(90))
++            }
++        }
++        val fill by animateColorAsState(if (on) Accent else Color.White, tween(250), label = "bell")
 +        Box(
-+            Modifier.size(44.dp).clip(CircleShape).background(if (on) Accent else Color.White).clickable(role = Role.Switch) {
++            Modifier.size(44.dp).bounceClick(role = Role.Switch, scale = 0.95f) {
++                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
 +                on = !on
 +                LiveAlerts.set(this, name, on)
 +                if (on) {
 +                    if (Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
 +                    Toast.makeText(this, R.string.wk_alert_on, Toast.LENGTH_SHORT).show()
++                    rung++
 +                }
-+            },
++            }.clip(CircleShape).background(fill),
 +            contentAlignment = Alignment.Center,
 +        ) {
-+            Icon(AuIcons.Bell, stringResource(R.string.wk_alert_bell), tint = if (on) Color.White else Ink, modifier = Modifier.size(22.dp))
++            Icon(AuIcons.Bell, stringResource(R.string.wk_alert_bell), tint = if (on) Color.White else Ink, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = swing.value })
 +        }
 +    }
 +
 +    @Composable
 +    private fun RoundButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
 +        Box(
-+            modifier.size(44.dp).clip(CircleShape).background(Color(0x66000000)).clickable(role = Role.Button, onClick = onClick),
++            modifier.size(44.dp).bounceClick(onClick = onClick).clip(CircleShape).background(Color(0x66000000)),
 +            contentAlignment = Alignment.Center,
 +        ) {
 +            Icon(icon, label, tint = Color.White, modifier = Modifier.size(22.dp))
@@ -2903,10 +3644,10 @@ index 0000000..4ee095f
 +private val Accent = Color(0xFFCC1C66)
 diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveAlerts.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveAlerts.kt
 new file mode 100644
-index 0000000..fc50b0e
+index 0000000..135a1a9
 --- /dev/null
 +++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/LiveAlerts.kt
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,161 @@
 +package com.auvalys.music.feature.wotaku
 +
 +import android.Manifest
@@ -2923,6 +3664,9 @@ index 0000000..fc50b0e
 +import android.os.Build
 +import androidx.core.app.NotificationCompat
 +import com.auvalys.music.R
++import java.time.Instant
++import java.time.ZoneId
++import java.time.format.DateTimeFormatter
 +import kotlinx.coroutines.CoroutineScope
 +import kotlinx.coroutines.Dispatchers
 +import kotlinx.coroutines.Job
@@ -2932,7 +3676,8 @@ index 0000000..fc50b0e
 +
 +/*
 + * "Tell me when this member goes live". The names stay on this phone; while there is at least one, a system job looks
-+ * at the live list about every 15 minutes and posts one notification per broadcast.
++ * at the live list about every 15 minutes and posts one notification per broadcast. The same job reminds of theatre
++ * shows marked "remind me", about an hour before they start.
 + */
 +object LiveAlerts {
 +    private const val JOB = 48001
@@ -2948,13 +3693,30 @@ index 0000000..fc50b0e
 +        val names = followed(context).toMutableSet()
 +        if (on) names.add(name) else names.remove(name)
 +        store(context).edit().putStringSet("names", names).apply()
++        schedule(context)
++    }
++
++    /* A reminded show is kept as "start second|id|title", so no network is needed to remind of it. */
++    private fun shows(context: Context): Set<String> = store(context).getStringSet("shows", emptySet()).orEmpty()
++
++    fun isReminded(context: Context, id: String): Boolean = shows(context).any { it.split("|", limit = 3).getOrNull(1) == id }
++
++    fun remind(context: Context, show: JktShow, on: Boolean) {
++        val kept = shows(context).filterNot { it.split("|", limit = 3).getOrNull(1) == show.id }.toMutableSet()
++        if (on) kept.add("${show.start.epochSecond}|${show.id}|${show.title}")
++        store(context).edit().putStringSet("shows", kept).apply()
++        schedule(context)
++        // a show that starts within the hour is announced at once
++        if (on) checkShows(context)
++    }
++
++    private fun schedule(context: Context) {
 +        val scheduler = context.getSystemService(JobScheduler::class.java)
-+        if (names.isEmpty()) {
++        if (followed(context).isEmpty() && shows(context).isEmpty()) {
 +            scheduler.cancel(JOB)
 +        } else if (scheduler.getPendingJob(JOB) == null) {
 +            scheduler.schedule(
 +                JobInfo.Builder(JOB, ComponentName(context, LiveAlertJob::class.java))
-+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
 +                    .setPeriodic(15 * 60_000L)
 +                    .setPersisted(true)
 +                    .build(),
@@ -2962,7 +3724,31 @@ index 0000000..fc50b0e
 +        }
 +    }
 +
++    private fun checkShows(context: Context) {
++        val all = shows(context)
++        if (all.isEmpty()) return
++        val now = System.currentTimeMillis() / 1000
++        val left = all.filterTo(mutableSetOf()) { entry ->
++            val parts = entry.split("|", limit = 3)
++            val start = parts.getOrNull(0)?.toLongOrNull() ?: return@filterTo false
++            if (start - now > 70 * 60) return@filterTo true
++            // announced once, then forgotten; a show that already began long ago is only forgotten
++            if (now - start < 30 * 60) {
++                // without the notification permission it stays, until the permission comes or the show has passed
++                if (!allowed(context)) return@filterTo true
++                val time = DateTimeFormatter.ofPattern("HH.mm").withZone(ZoneId.of("Asia/Jakarta")).format(Instant.ofEpochSecond(start))
++                post(context, parts[1].hashCode(), parts.getOrElse(2) { "" }, context.getString(R.string.wk_remind_text, time))
++            }
++            false
++        }
++        if (left.size != all.size) {
++            store(context).edit().putStringSet("shows", left).apply()
++            schedule(context)
++        }
++    }
++
 +    internal suspend fun check(context: Context) {
++        checkShows(context)
 +        val names = followed(context)
 +        if (names.isEmpty()) return
 +        JktData.live.load(true)
@@ -2975,19 +3761,25 @@ index 0000000..fc50b0e
 +        store(context).edit().putStringSet("seen", keys).apply()
 +    }
 +
-+    private fun notify(context: Context, live: JktLive) {
-+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
++    private fun notify(context: Context, live: JktLive) =
++        post(context, live.name.hashCode(), context.getString(R.string.wk_alert_title, live.name), context.getString(R.string.wk_alert_text))
++
++    private fun allowed(context: Context): Boolean =
++        Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
++
++    private fun post(context: Context, id: Int, title: String, text: String) {
++        if (!allowed(context)) return
 +        val manager = context.getSystemService(NotificationManager::class.java)
 +        manager.createNotificationChannel(
 +            NotificationChannel(CHANNEL, context.getString(R.string.wk_alert_channel), NotificationManager.IMPORTANCE_DEFAULT),
 +        )
 +        val app = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
 +        manager.notify(
-+            live.name.hashCode(),
++            id,
 +            NotificationCompat.Builder(context, CHANNEL)
 +                .setSmallIcon(R.drawable.ic_notification)
-+                .setContentTitle(context.getString(R.string.wk_alert_title, live.name))
-+                .setContentText(context.getString(R.string.wk_alert_text))
++                .setContentTitle(title)
++                .setContentText(text)
 +                .setContentIntent(PendingIntent.getActivity(context, 0, app, PendingIntent.FLAG_IMMUTABLE))
 +                .setAutoCancel(true)
 +                .build(),
@@ -3017,18 +3809,150 @@ index 0000000..fc50b0e
 +        super.onDestroy()
 +    }
 +}
-diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/Motion.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/Motion.kt
 new file mode 100644
-index 0000000..cbce372
+index 0000000..18712e0
 --- /dev/null
-+++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
-@@ -0,0 +1,523 @@
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/Motion.kt
+@@ -0,0 +1,96 @@
 +package com.auvalys.music.feature.wotaku
 +
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.FastOutSlowInEasing
++import androidx.compose.animation.core.LinearEasing
++import androidx.compose.animation.core.RepeatMode
++import androidx.compose.animation.core.Spring
++import androidx.compose.animation.core.animateFloat
++import androidx.compose.animation.core.infiniteRepeatable
++import androidx.compose.animation.core.rememberInfiniteTransition
++import androidx.compose.animation.core.spring
++import androidx.compose.animation.core.tween
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.composed
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.unit.dp
++import com.auvalys.music.feature.performance.PerfMode
++import com.auvalys.music.ui.components.springPress
++import com.auvalys.music.ui.theme.Au
++import com.auvalys.music.ui.theme.iosEntrance
++import kotlinx.coroutines.delay
++
++/*
++ * The WOTAKU screens move with the app's own motion (ui/theme/Motion.kt, ui/components/Spec.kt), so they follow the
++ * "iOS-style animations" setting and the performance level like every other screen.
++ */
++
++/** A tap target with the app's press spring: rows 0.985, cards 0.97, chips 0.95. Put it before clip and background. */
++fun Modifier.bounceClick(role: Role = Role.Button, enabled: Boolean = true, scale: Float = 0.97f, onClick: () -> Unit): Modifier = composed {
++    val source = remember { MutableInteractionSource() }
++    springPress(source, scale).clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
++}
++
++/** The first-time entrance: the app's iOS one when that setting is on, otherwise a plain fade and rise. */
++fun Modifier.appear(index: Int = 0): Modifier = composed {
++    if (!PerfMode.current.smoothMotion) return@composed Modifier
++    if (Au.look.iosMotion) return@composed iosEntrance(index)
++    var shown by rememberSaveable { mutableStateOf(false) }
++    val progress = remember { Animatable(if (shown) 1f else 0f) }
++    LaunchedEffect(Unit) {
++        if (!shown) {
++            delay(index.coerceIn(0, 6) * 55L)
++            progress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
++            shown = true
++        }
++    }
++    graphicsLayer {
++        alpha = progress.value
++        translationY = (1f - progress.value) * 28.dp.toPx()
++    }
++}
++
++/** A slow heartbeat, for whatever is live right now. */
++fun Modifier.pulse(): Modifier = composed {
++    if (!PerfMode.current.smoothMotion) return@composed Modifier
++    val beat by rememberInfiniteTransition(label = "pulse")
++        .animateFloat(1f, 1.09f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "beat")
++    graphicsLayer {
++        scaleX = beat
++        scaleY = beat
++    }
++}
++
++/** The breathing of a placeholder while its content loads. */
++fun Modifier.shimmer(): Modifier = composed {
++    if (!PerfMode.current.smoothMotion) return@composed Modifier
++    val light by rememberInfiniteTransition(label = "shimmer")
++        .animateFloat(0.45f, 1f, infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Reverse), label = "light")
++    graphicsLayer { alpha = light }
++}
++
++/** Jumps a little each time [trigger] changes, but not when first shown. */
++fun Modifier.pop(trigger: Any?): Modifier = composed {
++    val scale = remember { Animatable(1f) }
++    var last by remember { mutableStateOf(trigger) }
++    LaunchedEffect(trigger) {
++        if (trigger != last) {
++            last = trigger
++            scale.snapTo(0.9f)
++            scale.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium))
++        }
++    }
++    graphicsLayer {
++        scaleX = scale.value
++        scaleY = scale.value
++    }
++}
+diff --git a/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
+new file mode 100644
+index 0000000..8ca2f3a
+--- /dev/null
++++ b/app/src/main/kotlin/com/auvalys/music/feature/wotaku/WotakuPages.kt
+@@ -0,0 +1,949 @@
++package com.auvalys.music.feature.wotaku
++
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.animateContentSize
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.FastOutSlowInEasing
++import androidx.compose.animation.core.RepeatMode
++import androidx.compose.animation.core.animateFloat
++import androidx.compose.animation.core.infiniteRepeatable
++import androidx.compose.animation.core.rememberInfiniteTransition
++import androidx.compose.animation.core.tween
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import android.content.Intent
++import android.net.Uri
++import android.icu.text.CompactDecimalFormat
++import java.time.temporal.ChronoUnit
++import java.time.LocalDate
++import androidx.compose.ui.res.stringArrayResource
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.horizontalScroll
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.foundation.rememberScrollState
++import android.Manifest
++import android.os.Build
++import android.widget.Toast
++import androidx.activity.compose.rememberLauncherForActivityResult
++import androidx.activity.result.contract.ActivityResultContracts
 +import android.content.Context
++import androidx.compose.foundation.layout.statusBarsPadding
++import androidx.compose.ui.hapticfeedback.HapticFeedbackType
++import androidx.compose.ui.platform.LocalHapticFeedback
++import com.auvalys.music.feature.performance.PerfMode
 +import androidx.compose.foundation.layout.aspectRatio
 +import androidx.compose.foundation.text.BasicTextField
-+import androidx.compose.material3.AlertDialog
 +import androidx.compose.material3.TextButton
 +import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.mutableStateOf
@@ -3039,6 +3963,7 @@ index 0000000..cbce372
 +import androidx.compose.ui.layout.ContentScale
 +import androidx.compose.ui.platform.LocalContext
 +import coil3.compose.AsyncImage
++import java.text.NumberFormat
 +import java.time.Duration
 +import java.time.Instant
 +import java.time.ZoneId
@@ -3055,7 +3980,6 @@ index 0000000..cbce372
 +import androidx.compose.ui.draw.drawBehind
 +import androidx.compose.foundation.Image
 +import androidx.compose.foundation.background
-+import androidx.compose.foundation.clickable
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
@@ -3119,7 +4043,10 @@ index 0000000..cbce372
 +    }
 +    val shows = JktData.shows.items
 +    val next = shows?.let { JktData.upcoming(it).firstOrNull() }
++    val news = JktData.news.items
++    val run = rememberCoroutineScope()
 +    LaunchedEffect(Unit) { JktData.shows.load() }
++    LaunchedEffect(Unit) { JktData.news.load() }
 +    Box(Modifier.fillMaxSize()) {
 +        Page(scope, Navigator.TAB_HOME, extraBottom = 72.dp) {
 +            item(key = "brand") {
@@ -3129,10 +4056,10 @@ index 0000000..cbce372
 +                    BarAction(AuIcons.Settings, stringResource(R.string.settings), tint = Au.colors.text) { scope.open(Route.Settings()) }
 +                }
 +            }
-+            item(key = "search") { SearchField { nav.open(Route.Search) } }
-+            item(key = "ticket") { NextShowTicket(next, loaded = shows != null, failed = JktData.shows.failed) { openLive(1) } }
++            item(key = "search") { Box(Modifier.appear(0)) { SearchField { nav.open(Route.Search) } } }
++            item(key = "ticket") { Box(Modifier.appear(1)) { NextShowTicket(next, loaded = shows != null, failed = JktData.shows.failed) { openLive(1) } } }
 +            item(key = "quick") {
-+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                Row(Modifier.fillMaxWidth().padding(top = 14.dp).appear(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 +                    QuickTile(TabIcons.of(Navigator.TAB_LIVE, false), stringResource(R.string.tab_live), Modifier.weight(1f)) { openLive(0) }
 +                    QuickTile(TabIcons.calendar, stringResource(R.string.wk_schedule), Modifier.weight(1f)) { openLive(1) }
 +                    QuickTile(TabIcons.clock, stringResource(R.string.wk_replay), Modifier.weight(1f)) { openLive(2) }
@@ -3140,8 +4067,29 @@ index 0000000..cbce372
 +                    QuickTile(TabIcons.of(Navigator.TAB_MEMBER, false), stringResource(R.string.tab_member), Modifier.weight(1f)) { nav.select(Navigator.TAB_MEMBER) }
 +                }
 +            }
++            item(key = "chant") {
++                Row(
++                    Modifier
++                        .fillMaxWidth()
++                        .padding(top = 10.dp)
++                        .appear(3)
++                        .bounceClick(scale = 0.985f) { scope.open(Route.Chant) }
++                        .clip(CardShape)
++                        .background(Au.colors.surface)
++                        .padding(16.dp),
++                    verticalAlignment = Alignment.CenterVertically,
++                ) {
++                    Icon(AuIcons.Mic, null, tint = Au.colors.accent, modifier = Modifier.size(24.dp))
++                    Text(stringResource(R.string.wk_chant), style = Ts.chip, color = Au.colors.text, modifier = Modifier.padding(start = 12.dp).weight(1f))
++                    Icon(AuIcons.ChevronRight, null, tint = Au.colors.muted, modifier = Modifier.size(18.dp))
++                }
++            }
 +            item(key = "news_title") { SectionTitle(stringResource(R.string.wk_news)) }
-+            item(key = "news") { Empty(stringResource(R.string.wk_news_empty)) }
++            when {
++                news == null -> item(key = "news_wait") { Waiting(JktData.news.failed) { run.launch { JktData.news.load(true) } } }
++                news.isEmpty() -> item(key = "news_none") { Empty(stringResource(R.string.wk_news_empty)) }
++                else -> items(news.size.coerceAtMost(5), key = { "news$it" }) { i -> Box(Modifier.appear(i + 3)) { NewsCard(news[i]) } }
++            }
 +        }
 +        // only actions that work today; the poster and member search join when they exist
 +        GooeyMenu(
@@ -3163,9 +4111,9 @@ index 0000000..cbce372
 +            .fillMaxWidth()
 +            .padding(top = 8.dp, bottom = 12.dp)
 +            .height(48.dp)
++            .bounceClick(scale = 0.985f, onClick = onClick)
 +            .clip(RoundedCornerShape(16.dp))
 +            .background(Au.colors.surfaceHigh)
-+            .clickable(role = Role.Button, onClick = onClick)
 +            .padding(horizontal = 14.dp),
 +        verticalAlignment = Alignment.CenterVertically,
 +    ) {
@@ -3184,7 +4132,9 @@ index 0000000..cbce372
 +    LaunchedEffect(section) {
 +        if (section < 2) JktData.live.load()
 +        if (section == 1) JktData.shows.load()
++        if (section == 2) JktData.recaps.load()
 +    }
++    val recaps = JktData.recaps.items
 +    Page(scope, Navigator.TAB_LIVE) {
 +        item(key = "title") { PageTitle(stringResource(R.string.tab_live)) }
 +        item(key = "sections") {
@@ -3197,20 +4147,25 @@ index 0000000..cbce372
 +            0 -> when {
 +                lives == null -> item(key = "wait") { Waiting(JktData.live.failed) { run.launch { JktData.live.load(true) } } }
 +                lives.isEmpty() -> item(key = "none") { Empty(stringResource(R.string.wk_live_none)) }
-+                else -> items(lives.size) { i -> LiveCard(lives[i]) { watch(context, lives[i]) } }
++                else -> items(lives.size, key = { "live$it" }) { i -> Box(Modifier.appear(i)) { LiveCard(lives[i]) { watch(context, lives[i]) } } }
 +            }
 +            1 -> {
 +                val onAir = lives.orEmpty().filter { it.isGroup }
-+                items(onAir.size) { i -> LiveCard(onAir[i]) { watch(context, onAir[i]) } }
++                items(onAir.size, key = { "air$it" }) { i -> Box(Modifier.appear(i)) { LiveCard(onAir[i]) { watch(context, onAir[i]) } } }
 +                val coming = shows?.let { JktData.upcoming(it) }
 +                when {
 +                    coming == null -> item(key = "wait") { Waiting(JktData.shows.failed) { run.launch { JktData.shows.load(true) } } }
 +                    coming.isEmpty() -> item(key = "none") { Empty(stringResource(R.string.wk_theatre_none)) }
-+                    else -> items(coming.size) { i -> ShowCard(coming[i], onAir.firstOrNull()) }
++                    else -> items(coming.size, key = { "show$it" }) { i -> Box(Modifier.appear(i)) { ShowCard(coming[i], onAir.firstOrNull()) } }
 +                }
 +            }
-+            else -> item(key = "empty") { Empty(stringResource(R.string.wk_replay_empty)) }
++            else -> when {
++                recaps == null -> item(key = "wait") { Waiting(JktData.recaps.failed) { run.launch { JktData.recaps.load(true) } } }
++                recaps.isEmpty() -> item(key = "empty") { Empty(stringResource(R.string.wk_replay_empty)) }
++                else -> items(recaps.size, key = { "recap$it" }) { i -> Box(Modifier.appear(i)) { RecapCard(recaps[i]) } }
++            }
 +        }
++        if (section == 2 && recaps != null) item(key = "refresh") { Retry { run.launch { JktData.recaps.load(true) } } }
 +        if (section < 2 && (if (section == 0) lives else shows) != null) {
 +            item(key = "refresh") {
 +                Retry { run.launch { if (section == 0) JktData.live.load(true) else JktData.shows.load(true) } }
@@ -3224,7 +4179,6 @@ index 0000000..cbce372
 +    val run = rememberCoroutineScope()
 +    val members = JktData.members.items
 +    var query by rememberSaveable { mutableStateOf("") }
-+    var opened by remember { mutableStateOf<JktMember?>(null) }
 +    LaunchedEffect(Unit) { JktData.members.load() }
 +    val found = members?.filter { m ->
 +        m.name.contains(query.trim(), ignoreCase = true) || m.nicknames.any { it.contains(query.trim(), ignoreCase = true) }
@@ -3256,27 +4210,12 @@ index 0000000..cbce372
 +                val rows = found.chunked(3)
 +                items(rows.size) { r ->
 +                    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-+                        rows[r].forEach { m -> MemberCard(m, Modifier.weight(1f)) { opened = m } }
++                        rows[r].forEachIndexed { c, m -> MemberCard(m, Modifier.weight(1f).appear(c + r.coerceAtMost(3))) { scope.open(Route.MemberDetail(m.name)) } }
 +                        repeat(3 - rows[r].size) { Spacer(Modifier.weight(1f)) }
 +                    }
 +                }
 +            }
 +        }
-+    }
-+    opened?.let { m ->
-+        AlertDialog(
-+            onDismissRequest = { opened = null },
-+            confirmButton = { TextButton({ opened = null }) { Text(stringResource(R.string.wk_close)) } },
-+            title = { Text(m.name) },
-+            text = {
-+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-+                    AsyncImage(m.image, m.name, Modifier.size(180.dp).clip(CardShape).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
-+                    if (m.nicknames.isNotEmpty()) {
-+                        Text(m.nicknames.joinToString(", "), style = Ts.secondary, color = Au.colors.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
-+                    }
-+                }
-+            },
-+        )
 +    }
 +}
 +
@@ -3315,13 +4254,89 @@ index 0000000..cbce372
 +private val DayTime = DateTimeFormatter.ofPattern("EEEE, d MMM, HH.mm 'WIB'", Locale("id", "ID")).withZone(Wib)
 +private val Clock = DateTimeFormatter.ofPattern("HH.mm", Locale("id", "ID")).withZone(Wib)
 +
++/** One news item; it opens on the official site. */
++@Composable
++private fun NewsCard(news: JktNews) {
++    val context = LocalContext.current
++    Row(
++        Modifier
++            .fillMaxWidth()
++            .padding(bottom = 10.dp)
++            .bounceClick(scale = 0.985f) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(news.url))) } }
++            .clip(CardShape)
++            .background(Au.colors.surface)
++            .padding(12.dp),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        AsyncImage(news.image, null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
++        Column(Modifier.weight(1f).padding(start = 12.dp)) {
++            Text(news.title, style = Ts.chip, color = Au.colors.text, maxLines = 2)
++            val date = news.date?.let { NewsDay.format(it) }
++            Text(listOfNotNull(news.category, date).joinToString(" \u00b7 "), style = Ts.navLabel, color = Au.colors.muted, modifier = Modifier.padding(top = 4.dp))
++        }
++    }
++}
++
++private val NewsDay = DateTimeFormatter.ofPattern("d MMM yyyy", Locale("id", "ID")).withZone(ZoneId.of("Asia/Jakarta"))
++
++/* Rupiah for one paid Gold. A gross estimate, not what the member receives. */
++private const val IDN_GOLD = 2500L
++private const val SHOWROOM_GOLD = 114L
++
++/** A finished live: who, when, and what the paid gifts come to. Tapping shows the details. */
++@Composable
++private fun RecapCard(recap: JktRecap) {
++    val context = LocalContext.current
++    var open by rememberSaveable(recap.id) { mutableStateOf(false) }
++    val number = remember { NumberFormat.getIntegerInstance(Locale("id", "ID")) }
++    val rupiah = recap.gold * if (recap.platform == "idn") IDN_GOLD else SHOWROOM_GOLD
++    Column(
++        Modifier
++            .fillMaxWidth()
++            .padding(top = 10.dp)
++            .bounceClick(scale = 0.985f) { open = !open }
++            .clip(CardShape)
++            .background(Au.colors.surface)
++            .animateContentSize()
++            .padding(12.dp),
++    ) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            AsyncImage(recap.image, null, Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
++            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
++                Text(recap.name, style = Ts.section, color = Au.colors.text, maxLines = 1)
++                Text(listOfNotNull(platformName(recap.platform), recap.start?.let { DayTime.format(it) }).joinToString(" \u00b7 "), style = Ts.navLabel, color = Au.colors.muted)
++            }
++            Text("\u2248 Rp " + number.format(rupiah), style = Ts.chip, color = Au.colors.accent)
++        }
++        if (open) {
++            val facts = listOfNotNull(
++                recap.start?.let { s -> recap.end?.let { e -> stringResource(R.string.wk_recap_duration, Duration.between(s, e).toMinutes().toInt()) } },
++                if (recap.viewers > 0) stringResource(R.string.wk_recap_viewers, number.format(recap.viewers)) else null,
++                stringResource(R.string.wk_recap_gold, number.format(recap.gold)),
++            )
++            Text(facts.joinToString(" \u00b7 "), style = Ts.secondary, color = Au.colors.text, modifier = Modifier.padding(top = 10.dp))
++            Text(stringResource(R.string.wk_recap_note), style = Ts.navLabel, color = Au.colors.muted, modifier = Modifier.padding(top = 6.dp))
++            recap.page?.let { page ->
++                Text(
++                    stringResource(R.string.wk_recap_open, platformName(recap.platform)),
++                    style = Ts.chip,
++                    color = Au.colors.accent,
++                    modifier = Modifier
++                        .bounceClick { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) } }
++                        .padding(top = 12.dp, bottom = 4.dp),
++                )
++            }
++        }
++    }
++}
++
 +@Composable
 +private fun LiveCard(live: JktLive, onOpen: () -> Unit) {
 +    Row(
-+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(CardShape).background(Au.colors.surface).clickable(role = Role.Button, onClick = onOpen).padding(12.dp),
++        Modifier.fillMaxWidth().padding(top = 10.dp).bounceClick(scale = 0.985f, onClick = onOpen).clip(CardShape).background(Au.colors.surface).padding(12.dp),
 +        verticalAlignment = Alignment.CenterVertically,
 +    ) {
-+        AsyncImage(live.image, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
++        AsyncImage(live.image, null, Modifier.pulse().size(64.dp).clip(RoundedCornerShape(16.dp)).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
 +        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
 +            Text(live.name, style = Ts.section, color = Au.colors.text, maxLines = 1)
 +            val platform = when (live.platform) {
@@ -3341,7 +4356,7 @@ index 0000000..cbce372
 +    val context = LocalContext.current
 +    var open by rememberSaveable(show.id) { mutableStateOf(false) }
 +    Column(
-+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(CardShape).background(Au.colors.surface).clickable(role = Role.Button) { open = !open },
++        Modifier.fillMaxWidth().padding(top = 12.dp).bounceClick(scale = 0.985f) { open = !open }.clip(CardShape).background(Au.colors.surface).animateContentSize(),
 +    ) {
 +        show.banner?.let {
 +            AsyncImage(it, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
@@ -3350,6 +4365,7 @@ index 0000000..cbce372
 +            Text(show.title, style = Ts.section, color = Au.colors.text)
 +            Text(DayTime.format(show.start), style = Ts.secondary, color = Au.colors.muted)
 +            Text(countdown(show), style = Ts.chip, color = Au.colors.accent, modifier = Modifier.padding(top = 6.dp))
++            if (show.start.isAfter(Instant.now())) RemindButton(show)
 +            // a show on air has a way into the watch room
 +            if (!show.start.isAfter(Instant.now())) {
 +                TextButton(
@@ -3369,6 +4385,35 @@ index 0000000..cbce372
 +    }
 +}
 +
++/** "Remind me": one notification about an hour before the show. */
++@Composable
++private fun RemindButton(show: JktShow) {
++    val context = LocalContext.current
++    val haptic = LocalHapticFeedback.current
++    var on by remember(show.id) { mutableStateOf(LiveAlerts.isReminded(context, show.id)) }
++    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
++        if (!granted) Toast.makeText(context, R.string.wk_alert_denied, Toast.LENGTH_LONG).show()
++    }
++    Box(
++        Modifier
++            .fillMaxWidth()
++            .padding(top = 10.dp)
++            .height(44.dp)
++            .pop(on)
++            .bounceClick(role = Role.Switch, scale = 0.95f) {
++                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
++                on = !on
++                if (on && Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
++                LiveAlerts.remind(context, show, on)
++            }
++            .clip(CapsuleShape)
++            .background(if (on) Au.colors.accent else Au.colors.surfaceHigh),
++        contentAlignment = Alignment.Center,
++    ) {
++        Text(stringResource(if (on) R.string.wk_remind_on else R.string.wk_remind), style = Ts.chip, color = if (on) Au.colors.onAccent else Au.colors.text)
++    }
++}
++
 +@Composable
 +private fun countdown(show: JktShow): String {
 +    val left = Duration.between(Instant.now(), show.start)
@@ -3382,16 +4427,283 @@ index 0000000..cbce372
 +
 +@Composable
 +private fun MemberCard(member: JktMember, modifier: Modifier, onOpen: () -> Unit) {
-+    Column(modifier.clip(CardShape).background(Au.colors.surface).clickable(role = Role.Button, onClick = onOpen).padding(8.dp)) {
++    Column(modifier.bounceClick(onClick = onOpen).clip(CardShape).background(Au.colors.surface).padding(8.dp)) {
 +        AsyncImage(member.image, null, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
 +        Text(member.name, style = Ts.navLabel, color = Au.colors.text, maxLines = 2, minLines = 2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
 +    }
 +}
 +
++/** One member as a pushed page, so it moves and goes back like every other page. */
++@Composable
++fun MemberDetailPage(scope: ScreenScope, route: Route.MemberDetail) {
++    val run = rememberCoroutineScope()
++    LaunchedEffect(Unit) { JktData.members.load() }
++    val member = JktData.members.items?.firstOrNull { it.name == route.name }
++    if (member != null) {
++        MemberProfile(member, scope.bottomPadding.calculateBottomPadding(), { scope.open(Route.MemberDetail(it.name)) }, scope.back)
++    } else {
++        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
++            Waiting(JktData.members.failed) { run.launch { JktData.members.load(true) } }
++        }
++    }
++}
++
++/** The picture, the names, a way into their live, and the choice of oshi, which stays on this phone. */
++@Composable
++private fun MemberProfile(member: JktMember, bottom: Dp, onSelect: (JktMember) -> Unit, onClose: () -> Unit) {
++    val context = LocalContext.current
++    val haptic = LocalHapticFeedback.current
++    val store = remember { context.getSharedPreferences("wotaku", Context.MODE_PRIVATE) }
++    var oshi by remember { mutableStateOf(store.getString("oshi", null)) }
++    val chosen = oshi == member.name
++    var profile by remember { mutableStateOf<JktProfile?>(null) }
++    LaunchedEffect(Unit) { JktData.live.load() }
++    LaunchedEffect(Unit) { JktData.shows.load() }
++    LaunchedEffect(Unit) { JktData.instagram.load() }
++    LaunchedEffect(Unit) { JktData.x.load() }
++    LaunchedEffect(Unit) { JktData.tiktok.load() }
++    val accounts = listOf("Instagram" to JktData.instagram, "X" to JktData.x, "TikTok" to JktData.tiktok)
++        .mapNotNull { (label, feed) -> feed.items?.firstOrNull { it.slug == member.slug }?.let { label to it } }
++    LaunchedEffect(Unit) { member.slug?.let { profile = JktData.profile(it) } }
++    val live = JktData.live.items.orEmpty().firstOrNull { !it.isGroup && isLiveOf(it, member) }
++
++    val all = JktData.shows.items.orEmpty()
++    val mine = all.filter { member.slug in it.slugs }
++    val coming = JktData.upcoming(mine)
++    val past = mine.filter { it !in coming }.sortedByDescending { it.start }.take(3)
++    // who shares a stage with this member most often, from the same show list
++    val together = mine.flatMap { it.slugs }.filter { it != member.slug }.groupingBy { it }.eachCount()
++    val partners = JktData.members.items.orEmpty()
++        .filter { it.slug in together }
++        .sortedByDescending { together[it.slug] }
++        .take(8)
++
++    val scroll = rememberScrollState()
++    // the picture settles in from slightly closer, then trails behind while scrolling
++    val zoom = remember { Animatable(1.15f) }
++    LaunchedEffect(Unit) { zoom.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
++    Column(Modifier.fillMaxSize().background(Au.colors.background).verticalScroll(scroll).padding(bottom = bottom)) {
++        Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(Au.colors.surfaceHigh)) {
++            AsyncImage(member.image, member.name, Modifier.fillMaxSize().graphicsLayer {
++                scaleX = zoom.value
++                scaleY = zoom.value
++                translationY = scroll.value * 0.4f
++            }, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
++            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color(0xE61C0B3D))))
++            DetailButton(AuIcons.Back, stringResource(R.string.wk_close), Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp), onClose)
++            DetailButton(AuIcons.Share, stringResource(R.string.wk_room_share), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)) {
++                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, member.name + " - JKT48")
++                runCatching { context.startActivity(Intent.createChooser(send, null)) }
++            }
++            Column(Modifier.align(Alignment.BottomStart).padding(20.dp).appear(1)) {
++                if (member.nicknames.isNotEmpty()) {
++                    Text(member.nicknames.joinToString(", "), style = Ts.chip, color = Color(0xFFFF9CCB))
++                }
++                Text(member.name, style = Ts.largeTitle, color = Color.White)
++            }
++        }
++        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp).appear(2).animateContentSize()) {
++            Box(
++                Modifier
++                    .fillMaxWidth()
++                    .padding(top = 16.dp)
++                    .height(52.dp)
++                    .pop(chosen)
++                    .bounceClick {
++                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
++                        val next = if (chosen) null else member.name
++                        store.edit().putString("oshi", next).apply()
++                        oshi = next
++                    }
++                    .clip(CapsuleShape)
++                    .background(if (chosen) SolidColor(Au.colors.surface) else Brush.horizontalGradient(listOf(Color(0xFFCC1C66), Color(0xFF7A3FD6)))),
++                contentAlignment = Alignment.Center,
++            ) {
++                Text(
++                    stringResource(if (chosen) R.string.wk_oshi_is else R.string.wk_oshi_set),
++                    style = Ts.chip,
++                    color = if (chosen) Au.colors.accent else Color.White,
++                )
++            }
++            if (accounts.isNotEmpty()) Accounts(accounts)
++            live?.let { LiveCard(it) { watch(context, it) } }
++            profile?.let { ProfileFacts(it) }
++
++            SectionTitle(stringResource(R.string.wk_member_shows))
++            if (coming.isEmpty()) {
++                Text(
++                    stringResource(if (JktData.shows.items == null) R.string.wk_loading else R.string.wk_member_no_shows),
++                    style = Ts.secondary,
++                    color = Au.colors.muted,
++                    modifier = Modifier.fillMaxWidth().clip(CardShape).background(Au.colors.surface).padding(16.dp),
++                )
++            }
++            coming.forEach { MemberShow(it, live = JktData.live.items.orEmpty().firstOrNull { l -> l.isGroup }) }
++
++            if (partners.isNotEmpty()) {
++                SectionTitle(stringResource(R.string.wk_member_partners))
++                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                    partners.forEach { other ->
++                        Column(Modifier.width(72.dp).bounceClick { onSelect(other) }, horizontalAlignment = Alignment.CenterHorizontally) {
++                            AsyncImage(other.image, null, Modifier.size(72.dp).clip(CapsuleShape).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
++                            Text(other.nicknames.firstOrNull() ?: other.name, style = Ts.navLabel, color = Au.colors.text, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
++                        }
++                    }
++                }
++            }
++
++            if (past.isNotEmpty()) {
++                SectionTitle(stringResource(R.string.wk_member_past))
++                past.forEach { MemberShow(it, live = null) }
++            }
++        }
++    }
++}
++
++@Composable
++private fun Accounts(accounts: List<Pair<String, JktAccount>>) {
++    val context = LocalContext.current
++    val count = remember { CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT) }
++    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++        accounts.forEach { (label, account) ->
++            Column(
++                Modifier
++                    .weight(1f)
++                    .height(56.dp)
++                    .bounceClick { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(account.url))) } }
++                    .clip(CardShape)
++                    .background(Au.colors.surface),
++                horizontalAlignment = Alignment.CenterHorizontally,
++                verticalArrangement = Arrangement.Center,
++            ) {
++                Text(label, style = Ts.chip, color = Au.colors.text)
++                account.followers?.let {
++                    Text(stringResource(R.string.wk_followers, count.format(it.toLong())), style = Ts.navLabel, color = Au.colors.muted, maxLines = 1)
++                }
++            }
++        }
++    }
++}
++
++@Composable
++private fun MemberShow(show: JktShow, live: JktLive?) {
++    val context = LocalContext.current
++    val now = Instant.now()
++    val onAir = !show.start.isAfter(now) && (show.end ?: show.start.plusSeconds(3 * 3600)).isAfter(now)
++    Row(
++        Modifier
++            .fillMaxWidth()
++            .padding(bottom = 8.dp)
++            .bounceClick(enabled = onAir, scale = 0.985f) { watchShow(context, show, live) }
++            .clip(CardShape)
++            .background(Au.colors.surface)
++            .padding(10.dp),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        AsyncImage(show.banner, null, Modifier.width(96.dp).height(54.dp).clip(RoundedCornerShape(12.dp)).background(Au.colors.surfaceHigh), contentScale = ContentScale.Crop)
++        Column(Modifier.weight(1f).padding(start = 12.dp)) {
++            Text(show.title, style = Ts.chip, color = Au.colors.text, maxLines = 1)
++            Text(DayTime.format(show.start), style = Ts.navLabel, color = Au.colors.muted, modifier = Modifier.padding(top = 2.dp))
++            if (onAir || show.start.isAfter(now)) {
++                Text(countdown(show), style = Ts.navLabel, color = Au.colors.accent, modifier = Modifier.padding(top = 2.dp))
++            }
++        }
++    }
++}
++
++@Composable
++private fun ProfileFacts(profile: JktProfile) {
++    // the server gives midnight in Indonesia as a UTC time, so the date is read in that zone
++    val zone = ZoneId.of("Asia/Jakarta")
++    val born = profile.birthdate?.atZone(zone)?.toLocalDate()
++    val today = LocalDate.now(zone)
++    val facts = listOf(
++        R.string.wk_age to born?.let { stringResource(R.string.wk_years, ChronoUnit.YEARS.between(it, today).toInt()) },
++        R.string.wk_height to profile.height,
++        R.string.wk_blood to profile.bloodType,
++    ).filter { it.second != null }
++    if (facts.isNotEmpty()) {
++        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            facts.forEach { (label, value) ->
++                Column(Modifier.weight(1f).clip(CardShape).background(Au.colors.surface).padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
++                    Text(value.orEmpty(), style = Ts.section, color = Au.colors.text)
++                    Text(stringResource(label), style = Ts.navLabel, color = Au.colors.muted, modifier = Modifier.padding(top = 2.dp))
++                }
++            }
++        }
++    }
++    born?.let {
++        var next = it.withYear(today.year)
++        if (next.isBefore(today)) next = it.withYear(today.year + 1)
++        val left = ChronoUnit.DAYS.between(today, next).toInt()
++        val zodiac = stringArrayResource(R.array.wk_zodiac)[zodiacOf(it)]
++        Column(
++            Modifier
++                .fillMaxWidth()
++                .padding(top = 12.dp)
++                .clip(CardShape)
++                .background(Brush.linearGradient(listOf(Color(0xFF4A1C7A), Color(0xFF8A2A8E))))
++                .padding(16.dp),
++        ) {
++            Text(stringResource(R.string.wk_born), style = Ts.navLabel, color = Color(0xCCFFFFFF))
++            Text(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.getDefault()).format(it), style = Ts.section, color = Color.White)
++            Text(
++                zodiac + " · " + if (left == 0) stringResource(R.string.wk_birthday_today) else stringResource(R.string.wk_birthday_left, left),
++                style = Ts.secondary,
++                color = Color(0xFFFFC2E0),
++                modifier = Modifier.padding(top = 4.dp),
++            )
++        }
++    }
++    profile.intro?.let {
++        SectionTitle("Jikoshoukai")
++        Text(it, style = Ts.secondary, color = Au.colors.text, modifier = Modifier.fillMaxWidth().clip(CardShape).background(Au.colors.surface).padding(16.dp))
++    }
++}
++
++/** Index into the zodiac names, Capricorn first. */
++private fun zodiacOf(date: LocalDate): Int {
++    // the day each month's second sign starts, January first
++    val starts = intArrayOf(20, 19, 21, 20, 21, 21, 23, 23, 23, 23, 22, 22)
++    val month = date.monthValue - 1
++    return if (date.dayOfMonth >= starts[month]) (month + 1) % 12 else month
++}
++
++/** The live list names a member by one of their names, sometimes followed by the group. */
++private fun isLiveOf(live: JktLive, member: JktMember): Boolean {
++    val called = live.name.replace("JKT48", "", ignoreCase = true).trim()
++    return called.equals(member.name, ignoreCase = true) || member.nicknames.any { called.equals(it, ignoreCase = true) }
++}
++
++@Composable
++private fun DetailButton(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
++    Box(
++        modifier.size(44.dp).bounceClick(onClick = onClick).clip(CapsuleShape).background(Au.colors.surface),
++        contentAlignment = Alignment.Center,
++    ) {
++        Icon(icon, label, tint = Au.colors.text, modifier = Modifier.size(22.dp))
++    }
++}
++
 +@Composable
 +private fun Waiting(failed: Boolean, onRetry: () -> Unit) {
-+    Empty(stringResource(if (failed) R.string.wk_failed else R.string.wk_loading))
-+    if (failed) Retry(onRetry)
++    if (failed) {
++        Empty(stringResource(R.string.wk_failed))
++        Retry(onRetry)
++    } else {
++        val loading = stringResource(R.string.wk_loading)
++        Column(Modifier.shimmer().semantics { contentDescription = loading }) {
++            repeat(3) {
++                Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(CardShape).background(Au.colors.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
++                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(Au.colors.surfaceHigh))
++                    Column(Modifier.padding(start = 12.dp)) {
++                        Box(Modifier.width(140.dp).height(16.dp).clip(CapsuleShape).background(Au.colors.surfaceHigh))
++                        Box(Modifier.padding(top = 10.dp).width(90.dp).height(12.dp).clip(CapsuleShape).background(Au.colors.surfaceHigh))
++                    }
++                }
++            }
++        }
++    }
 +}
 +
 +@Composable
@@ -3440,7 +4752,10 @@ index 0000000..cbce372
 +@Composable
 +private fun NextShowTicket(show: JktShow?, loaded: Boolean, failed: Boolean, onOpen: () -> Unit) {
 +    val page = Au.colors.background
-+    Box(Modifier.fillMaxWidth().clip(CardShape)) {
++    // the stage lights drift slowly from side to side
++    val drift by rememberInfiniteTransition(label = "stage")
++        .animateFloat(-0.12f, if (PerfMode.current.smoothMotion) 0.12f else -0.12f, infiniteRepeatable(tween(3600), RepeatMode.Reverse), label = "drift")
++    Box(Modifier.fillMaxWidth().bounceClick(onClick = onOpen).clip(CardShape)) {
 +    show?.banner?.let {
 +        AsyncImage(it, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
 +    }
@@ -3456,10 +4771,9 @@ index 0000000..cbce372
 +            )
 +            .drawBehind {
 +                // two soft stage lights, until the show brings its own picture
-+                drawRect(Brush.radialGradient(listOf(Color(0x66FF8FC4), Color.Transparent), center = Offset(size.width * 0.82f, 0f), radius = size.width * 0.55f))
-+                drawRect(Brush.radialGradient(listOf(Color(0x558C6CFF), Color.Transparent), center = Offset(size.width * 0.45f, 0f), radius = size.width * 0.45f))
++                drawRect(Brush.radialGradient(listOf(Color(0x66FF8FC4), Color.Transparent), center = Offset(size.width * (0.82f + drift), 0f), radius = size.width * 0.55f))
++                drawRect(Brush.radialGradient(listOf(Color(0x558C6CFF), Color.Transparent), center = Offset(size.width * (0.45f - drift), 0f), radius = size.width * 0.45f))
 +            }
-+            .clickable(role = Role.Button, onClick = onOpen)
 +            .padding(vertical = 16.dp),
 +    ) {
 +        Text(
@@ -3505,9 +4819,9 @@ index 0000000..cbce372
 +    Column(
 +        modifier
 +            .height(86.dp)
++            .bounceClick(onClick = onClick)
 +            .clip(RoundedCornerShape(18.dp))
 +            .background(Au.colors.surface)
-+            .clickable(role = Role.Button, onClick = onClick)
 +            .padding(horizontal = 2.dp, vertical = 14.dp),
 +        horizontalAlignment = Alignment.CenterHorizontally,
 +    ) {
@@ -3518,19 +4832,25 @@ index 0000000..cbce372
 +
 +@Composable
 +private fun Segments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
++    val haptic = LocalHapticFeedback.current
 +    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 +        labels.forEachIndexed { i, label ->
 +            val on = i == selected
++            val fill by animateColorAsState(if (on) Au.colors.accent else Au.colors.surface, tween(250), label = "segment")
++            val ink by animateColorAsState(if (on) Au.colors.onAccent else Au.colors.text, tween(250), label = "segmentText")
 +            Box(
 +                Modifier
 +                    .weight(1f)
 +                    .height(48.dp)
++                    .bounceClick(role = Role.Tab, scale = 0.95f) {
++                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
++                        onSelect(i)
++                    }
 +                    .clip(CapsuleShape)
-+                    .background(if (on) Au.colors.accent else Au.colors.surface)
-+                    .clickable(role = Role.Tab) { onSelect(i) },
++                    .background(fill),
 +                contentAlignment = Alignment.Center,
 +            ) {
-+                Text(label, style = Ts.chip, color = if (on) Au.colors.onAccent else Au.colors.text, maxLines = 1)
++                Text(label, style = Ts.chip, color = ink, maxLines = 1)
 +            }
 +        }
 +    }
@@ -3596,7 +4916,7 @@ index d680f28..e96accf 100644
  
      /**
 diff --git a/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt b/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt
-index 68478b1..3be64b6 100644
+index 68478b1..20f40aa 100644
 --- a/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt
 +++ b/app/src/main/kotlin/com/auvalys/music/ui/AppRoot.kt
 @@ -152,18 +152,19 @@ class NavKeeper : androidx.lifecycle.ViewModel() {
@@ -3657,13 +4977,15 @@ index 68478b1..3be64b6 100644
                              tween(350, easing = FastOutSlowInEasing),
                              label = "railShade",
                          )
-@@ -398,6 +398,9 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
+@@ -398,6 +398,11 @@ fun AppRoot(graph: AppGraph, player: PlayerConnection, onExit: () -> Unit) {
                                  saveable.SaveableStateProvider(entry.key) {
                                      when (val r = entry.route) {
                                          Route.Home -> HomeScreen(entry, yt, radioActions, nav::open, bottom, scopeOf(entry, forActions = radioActions))
 +                                        Route.Beranda -> com.auvalys.music.feature.wotaku.BerandaPage(scopeOf(entry), nav)
 +                                        Route.Live -> com.auvalys.music.feature.wotaku.LivePage(scopeOf(entry))
 +                                        Route.Member -> com.auvalys.music.feature.wotaku.MemberPage(scopeOf(entry))
++                                        Route.Chant -> com.auvalys.music.feature.wotaku.ChantPage(scopeOf(entry))
++                                        is Route.MemberDetail -> com.auvalys.music.feature.wotaku.MemberDetailPage(scopeOf(entry), r)
                                          is Route.Settings -> SettingsHub(scopeOf(entry), r)
                                          is Route.Feature ->
                                              Features.screen(r.screenId)?.Content(scopeOf(entry, r.args))
@@ -4383,10 +5705,10 @@ index c5e339f..e7923f1 100644
                              gestures.onSearchLongPress()
                          }) else null,
 diff --git a/app/src/main/kotlin/com/auvalys/music/ui/nav/Navigator.kt b/app/src/main/kotlin/com/auvalys/music/ui/nav/Navigator.kt
-index 65e0a7e..1607675 100644
+index 65e0a7e..f191961 100644
 --- a/app/src/main/kotlin/com/auvalys/music/ui/nav/Navigator.kt
 +++ b/app/src/main/kotlin/com/auvalys/music/ui/nav/Navigator.kt
-@@ -20,14 +20,24 @@ import kotlinx.coroutines.launch
+@@ -20,14 +20,30 @@ import kotlinx.coroutines.launch
  import java.util.UUID
  
  sealed interface Route {
@@ -4398,6 +5720,12 @@ index 65e0a7e..1607675 100644
 +
 +    /** The Member tab. */
 +    data object Member : Route
++
++    /** One JKT48 member, opened from the Member tab. */
++    data class MemberDetail(val name: String) : Route
++
++    /** Fan calls (chant and MIX) per song. */
++    data object Chant : Route
 +
 +    /** The music feed, shown as the "Lagu" tab. */
      data object Home : Route
@@ -4413,7 +5741,7 @@ index 65e0a7e..1607675 100644
      data object You : Route
  
      data class Album(val browseId: String) : Route
-@@ -59,11 +69,11 @@ class Entry(val route: Route) {
+@@ -59,11 +75,11 @@ class Entry(val route: Route) {
  }
  
  /**
@@ -4428,7 +5756,7 @@ index 65e0a7e..1607675 100644
      private val stacks = tabs.map { mutableStateListOf(Entry(it)) }
  
      var tab by mutableIntStateOf(startTab.coerceIn(0, tabs.lastIndex))
-@@ -155,6 +165,12 @@ class Navigator(startTab: Int = TAB_HOME) {
+@@ -155,6 +171,12 @@ class Navigator(startTab: Int = TAB_HOME) {
          while (s.size > hub + 1) s.removeAt(s.lastIndex).dispose()
      }
  
@@ -4441,7 +5769,7 @@ index 65e0a7e..1607675 100644
      fun select(i: Int) {
          if (i !in tabs.indices) return
          if (tab == i) {
-@@ -173,9 +189,10 @@ class Navigator(startTab: Int = TAB_HOME) {
+@@ -173,9 +195,10 @@ class Navigator(startTab: Int = TAB_HOME) {
  
      companion object {
          const val TAB_HOME = 0
@@ -173082,7 +174410,7 @@ index ac4fa07..84f1528 100644
      <string name="live_leave">Leave</string>
      <string name="live_leave_question">Leave this room?</string>
 diff --git a/app/src/main/res/values-en/strings_look.xml b/app/src/main/res/values-en/strings_look.xml
-index fb8aaf4..524d1ba 100644
+index fb8aaf4..6625a71 100644
 --- a/app/src/main/res/values-en/strings_look.xml
 +++ b/app/src/main/res/values-en/strings_look.xml
 @@ -4,7 +4,7 @@
@@ -173146,7 +174474,7 @@ index fb8aaf4..524d1ba 100644
      <string name="look_merchant">Merchant name</string>
      <string name="look_mode_system_a11y">System mode</string>
      <string name="look_mode_light_a11y">Light mode</string>
-@@ -239,9 +239,70 @@
+@@ -239,9 +239,121 @@
      <string name="look_mode_black_a11y">Pure black mode</string>
      <string name="look_palette_a11y">%1$s palette</string>
      <string name="look_weight_thick">Bold</string>
@@ -173165,12 +174493,12 @@ index fb8aaf4..524d1ba 100644
 +    <string name="tab_member">Members</string>
 +    <string name="tab_profile">Profile</string>
 +    <string name="wk_news">Latest news</string>
-+    <string name="wk_news_empty">News is not connected yet.</string>
++    <string name="wk_news_empty">No news yet.</string>
 +    <string name="wk_theatre">Theatre</string>
 +    <string name="wk_replay">Replays</string>
 +    <string name="wk_live_empty">Live data is not connected yet.</string>
 +    <string name="wk_theatre_empty">The theatre schedule is not connected yet.</string>
-+    <string name="wk_replay_empty">Replays are not connected yet.</string>
++    <string name="wk_replay_empty">No recaps yet.</string>
 +    <string name="wk_member_empty">Member data is not connected yet.</string>
 +    <string name="wk_next_show">Next show</string>
 +    <string name="wk_next_show_empty">No schedule connected yet</string>
@@ -173214,9 +174542,60 @@ index fb8aaf4..524d1ba 100644
 +    <string name="wk_alert_bell">Tell me when live</string>
 +    <string name="wk_alert_on">You will be told when they go live</string>
 +    <string name="wk_alert_denied">Notifications were refused, so no alert can appear</string>
-+    <string name="wk_alert_channel">Member live</string>
++    <string name="wk_alert_channel">Member lives and shows</string>
 +    <string name="wk_alert_title">%s is live</string>
 +    <string name="wk_alert_text">Open WOTAKU to watch</string>
++    <string name="wk_oshi_set">Make my oshi</string>
++    <string name="wk_oshi_is">Your oshi</string>
++    <string name="wk_born">Date of birth</string>
++    <string name="wk_height">Height</string>
++    <string name="wk_blood">Blood type</string>
++    <string name="wk_age">Age</string>
++    <string name="wk_years">%1$d yrs</string>
++    <string name="wk_birthday_today">Birthday today</string>
++    <string name="wk_birthday_left">Birthday in %1$d days</string>
++    <string name="wk_member_shows">Theatre schedule</string>
++    <string name="wk_member_no_shows">Not in the latest schedule</string>
++    <string name="wk_member_partners">Often on stage with</string>
++    <string name="wk_member_past">Recent shows</string>
++    <string-array name="wk_zodiac">
++        <item>Capricorn</item>
++        <item>Aquarius</item>
++        <item>Pisces</item>
++        <item>Aries</item>
++        <item>Taurus</item>
++        <item>Gemini</item>
++        <item>Cancer</item>
++        <item>Leo</item>
++        <item>Virgo</item>
++        <item>Libra</item>
++        <item>Scorpio</item>
++        <item>Sagittarius</item>
++    </string-array>
++    <string name="wk_followers">%1$s followers</string>
++    <string name="wk_recap_duration">%1$d minutes</string>
++    <string name="wk_recap_viewers">%1$s viewers</string>
++    <string name="wk_recap_gold">%1$s Gold</string>
++    <string name="wk_recap_note">Gross estimate from paid gifts, not what the member receives.</string>
++    <string name="wk_remind">Remind me</string>
++    <string name="wk_remind_on">Reminder on</string>
++    <string name="wk_remind_text">Starts at %1$s WIB</string>
++    <string name="wk_chant">Chant &amp; MIX</string>
++    <string name="wk_chant_note">Calls and MIX from fan pages. They may differ from what is used in the theatre today.</string>
++    <string name="wk_chant_community">Community version, not verified</string>
++    <string name="wk_chant_source">Source: %1$s</string>
++    <string name="wk_chant_follow">Follow the song</string>
++    <string name="wk_chant_set_timing">Set timing</string>
++    <string name="wk_chant_play_first">Play the song first, then open this page again.</string>
++    <string name="wk_chant_other_track">These times were made for %1$s. Play that version.</string>
++    <string name="wk_chant_edit_hint">%1$s · %2$s · %3$d taps. Tap a call when it should be shouted.</string>
++    <string name="wk_chant_undo">Remove this one</string>
++    <string name="wk_chant_clear">Clear all</string>
++    <string name="wk_chant_clear_sure">Sure? Tap again</string>
++    <string name="wk_chant_export">Export</string>
++    <string name="wk_chant_editor_on">Timing editor on</string>
++    <string name="wk_chant_editor_off">Timing editor off</string>
++    <string name="wk_recap_open">Open in %1$s</string>
  </resources>
 diff --git a/app/src/main/res/values-en/strings_menus.xml b/app/src/main/res/values-en/strings_menus.xml
 index 6d29ddf..269faab 100644
@@ -173259,10 +174638,22 @@ index 19c5d88..80124d1 100644
      <string name="free_notice_ok">Got it</string>
  </resources>
 diff --git a/app/src/main/res/values-en/strings_poster.xml b/app/src/main/res/values-en/strings_poster.xml
-index 9e1301b..e07cd6a 100644
+index 9e1301b..ade8b94 100644
 --- a/app/src/main/res/values-en/strings_poster.xml
 +++ b/app/src/main/res/values-en/strings_poster.xml
-@@ -165,7 +165,7 @@
+@@ -143,7 +143,10 @@
+     <string name="poster_delete">Delete</string>
+     <string name="poster_done">Done</string>
+ 
+-    <string name="poster_sticker_bird">Bird</string>
++    <string name="poster_sticker_lightstick">Lightstick</string>
++    <string name="poster_sticker_oshi">Oshi</string>
++    <string name="poster_sticker_wota">Wota</string>
++    <string name="poster_sticker_ticket">Ticket</string>
+     <string name="poster_sticker_sparkle">Sparkle</string>
+     <string name="poster_sticker_add">Add sticker</string>
+     <string name="poster_sticker_count">%1$d of 30</string>
+@@ -165,7 +168,7 @@
      <string name="poster_shape_pinterest">Pinterest</string>
      <string name="poster_shape_photo">Photo</string>
  
@@ -173271,7 +174662,7 @@ index 9e1301b..e07cd6a 100644
      <string name="poster_msg_save_failed">Couldn\'t save. Try again.</string>
      <string name="poster_msg_share_failed">The poster couldn\'t be shared</string>
      <string name="poster_msg_permission_denied">Poster not saved. Allow storage access first.</string>
-@@ -242,5 +242,5 @@
+@@ -242,5 +245,5 @@
      <string name="poster_msg_video_short">The video is too short</string>
      <string name="poster_msg_video_gone">The video can no longer be opened. Choose it again.</string>
      <string name="poster_msg_export_failed">Couldn\'t make the poster. Try again.</string>
@@ -173703,7 +175094,7 @@ index 06d49fb..11fbd93 100644
      <string name="live_leave">Keluar</string>
      <string name="live_leave_question">Keluar dari ruang ini?</string>
 diff --git a/app/src/main/res/values/strings_look.xml b/app/src/main/res/values/strings_look.xml
-index bcd6c5b..0dd03a8 100644
+index bcd6c5b..2372fd5 100644
 --- a/app/src/main/res/values/strings_look.xml
 +++ b/app/src/main/res/values/strings_look.xml
 @@ -4,7 +4,7 @@
@@ -173763,7 +175154,7 @@ index bcd6c5b..0dd03a8 100644
      <string name="look_merchant">Nama merchant</string>
      <string name="look_mode_system_a11y">Mode sistem</string>
      <string name="look_mode_light_a11y">Mode terang</string>
-@@ -239,9 +239,70 @@
+@@ -239,9 +239,121 @@
      <string name="look_mode_black_a11y">Mode hitam pekat</string>
      <string name="look_palette_a11y">Palet %1$s</string>
      <string name="look_weight_thick">Tebal</string>
@@ -173782,12 +175173,12 @@ index bcd6c5b..0dd03a8 100644
 +    <string name="tab_member">Member</string>
 +    <string name="tab_profile">Profil</string>
 +    <string name="wk_news">Berita terbaru</string>
-+    <string name="wk_news_empty">Berita belum tersambung.</string>
++    <string name="wk_news_empty">Belum ada berita.</string>
 +    <string name="wk_theatre">Teater</string>
 +    <string name="wk_replay">Replay</string>
 +    <string name="wk_live_empty">Data live belum tersambung.</string>
 +    <string name="wk_theatre_empty">Jadwal teater belum tersambung.</string>
-+    <string name="wk_replay_empty">Replay belum tersambung.</string>
++    <string name="wk_replay_empty">Belum ada rekap.</string>
 +    <string name="wk_member_empty">Data member belum tersambung.</string>
 +    <string name="wk_next_show">Show berikutnya</string>
 +    <string name="wk_next_show_empty">Jadwal belum tersambung</string>
@@ -173831,9 +175222,60 @@ index bcd6c5b..0dd03a8 100644
 +    <string name="wk_alert_bell">Beri tahu saat live</string>
 +    <string name="wk_alert_on">Kamu akan diberi tahu saat dia live</string>
 +    <string name="wk_alert_denied">Izin notifikasi ditolak, jadi pemberitahuan tidak bisa muncul</string>
-+    <string name="wk_alert_channel">Member live</string>
++    <string name="wk_alert_channel">Member live dan jadwal show</string>
 +    <string name="wk_alert_title">%s sedang live</string>
 +    <string name="wk_alert_text">Buka WOTAKU untuk menonton</string>
++    <string name="wk_oshi_set">Jadikan oshi</string>
++    <string name="wk_oshi_is">Oshi kamu</string>
++    <string name="wk_born">Tanggal lahir</string>
++    <string name="wk_height">Tinggi</string>
++    <string name="wk_blood">Golongan darah</string>
++    <string name="wk_age">Umur</string>
++    <string name="wk_years">%1$d th</string>
++    <string name="wk_birthday_today">Ulang tahun hari ini</string>
++    <string name="wk_birthday_left">Ulang tahun %1$d hari lagi</string>
++    <string name="wk_member_shows">Jadwal teater</string>
++    <string name="wk_member_no_shows">Belum ada di jadwal terbaru</string>
++    <string name="wk_member_partners">Sering sepanggung</string>
++    <string name="wk_member_past">Teater terakhir</string>
++    <string-array name="wk_zodiac">
++        <item>Capricorn</item>
++        <item>Aquarius</item>
++        <item>Pisces</item>
++        <item>Aries</item>
++        <item>Taurus</item>
++        <item>Gemini</item>
++        <item>Cancer</item>
++        <item>Leo</item>
++        <item>Virgo</item>
++        <item>Libra</item>
++        <item>Scorpio</item>
++        <item>Sagitarius</item>
++    </string-array>
++    <string name="wk_followers">%1$s pengikut</string>
++    <string name="wk_recap_duration">Durasi %1$d menit</string>
++    <string name="wk_recap_viewers">%1$s penonton</string>
++    <string name="wk_recap_gold">%1$s Gold</string>
++    <string name="wk_recap_note">Perkiraan kotor dari gift berbayar, bukan pendapatan member.</string>
++    <string name="wk_remind">Ingatkan saya</string>
++    <string name="wk_remind_on">Pengingat aktif</string>
++    <string name="wk_remind_text">Mulai pukul %1$s WIB</string>
++    <string name="wk_chant">Chant &amp; MIX</string>
++    <string name="wk_chant_note">Seruan dan MIX dari halaman penggemar. Bisa berbeda dengan yang dipakai di teater sekarang.</string>
++    <string name="wk_chant_community">Versi komunitas, belum diverifikasi</string>
++    <string name="wk_chant_source">Sumber: %1$s</string>
++    <string name="wk_chant_follow">Ikuti lagu</string>
++    <string name="wk_chant_set_timing">Atur timing</string>
++    <string name="wk_chant_play_first">Putar lagunya dulu, lalu buka halaman ini lagi.</string>
++    <string name="wk_chant_other_track">Timing ini dibuat untuk %1$s. Putar versi itu.</string>
++    <string name="wk_chant_edit_hint">%1$s · %2$s · %3$d ketukan. Ketuk seruan saat harus diteriakkan.</string>
++    <string name="wk_chant_undo">Hapus yang ini</string>
++    <string name="wk_chant_clear">Hapus semua</string>
++    <string name="wk_chant_clear_sure">Yakin? Ketuk lagi</string>
++    <string name="wk_chant_export">Ekspor</string>
++    <string name="wk_chant_editor_on">Mode atur timing aktif</string>
++    <string name="wk_chant_editor_off">Mode atur timing mati</string>
++    <string name="wk_recap_open">Buka di %1$s</string>
  </resources>
 diff --git a/app/src/main/res/values/strings_menus.xml b/app/src/main/res/values/strings_menus.xml
 index 5406f05..a03e2cc 100644
@@ -173876,10 +175318,22 @@ index a20cb34..0abc133 100644
      <string name="free_notice_ok">Mengerti</string>
  </resources>
 diff --git a/app/src/main/res/values/strings_poster.xml b/app/src/main/res/values/strings_poster.xml
-index 2ea76a1..10992ce 100644
+index 2ea76a1..24d3dca 100644
 --- a/app/src/main/res/values/strings_poster.xml
 +++ b/app/src/main/res/values/strings_poster.xml
-@@ -178,7 +178,7 @@
+@@ -154,7 +154,10 @@
+     <string name="poster_done">Selesai</string>
+ 
+     <!-- stickers -->
+-    <string name="poster_sticker_bird">Burung</string>
++    <string name="poster_sticker_lightstick">Lightstick</string>
++    <string name="poster_sticker_oshi">Oshi</string>
++    <string name="poster_sticker_wota">Wota</string>
++    <string name="poster_sticker_ticket">Tiket</string>
+     <string name="poster_sticker_sparkle">Kilau</string>
+     <string name="poster_sticker_add">Tambah stiker</string>
+     <string name="poster_sticker_count">%1$d dari 30</string>
+@@ -178,7 +181,7 @@
      <string name="poster_shape_photo">Foto</string>
  
      <!-- messages -->
@@ -173888,7 +175342,7 @@ index 2ea76a1..10992ce 100644
      <string name="poster_msg_save_failed">Gagal menyimpan. Coba lagi.</string>
      <string name="poster_msg_share_failed">Poster tidak bisa dibagikan</string>
      <string name="poster_msg_permission_denied">Poster tidak disimpan. Izinkan akses penyimpanan dulu.</string>
-@@ -256,5 +256,5 @@
+@@ -256,5 +259,5 @@
      <string name="poster_msg_video_short">Video terlalu pendek</string>
      <string name="poster_msg_video_gone">Video tidak bisa dibuka lagi. Pilih ulang videonya.</string>
      <string name="poster_msg_export_failed">Poster tidak bisa dibuat. Coba lagi.</string>
